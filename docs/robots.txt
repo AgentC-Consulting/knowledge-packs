@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://agentc-consulting.github.io/knowledge-packs/sitemap.xml

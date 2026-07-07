@@ -10,6 +10,8 @@ on Apple Silicon (MLX), and you prove it worked by running the same eval harness
 
 `packsmith` is the Crystal CLI that builds, verifies, evaluates and diffs them.
 
+Long-form guide with the measured numbers: **https://agentc-consulting.github.io/knowledge-packs/**
+
 ```text
 packsmith build packs/amber-framework      # chunk → split → generate → guard → emit
 packsmith verify packs/amber-framework     # hashes, schemas, contamination — fail closed
@@ -168,6 +170,14 @@ whole procedure.
 
 The demo pack's manifest lists its base models with role `target` (expected to work) rather than
 `tested` (before/after run on record) for exactly this reason.
+
+One measured before/after run IS on record — it predates `packsmith` (standalone Python harness,
+same format rules), so it doesn't populate the table above, but the per-item reports, eval sets,
+training data and write-up are checked in verbatim under [`live-run/`](live-run/). Headline
+signal: exact recall of trained facts went 1/20 → 11/20 under held-out phrasings while the
+never-trained control set stayed flat (9/50 → 7/50) — fact injection is real, and the adapter
+learned the facts, not the framework. Questions were synthetic and not hand-reviewed: lab notes,
+not a headline. Full caveats in [`live-run/RESULTS.md`](live-run/RESULTS.md).
 
 ## The honest fine print
 

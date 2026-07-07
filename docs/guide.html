@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge Packs: fine-tune a small local model on your docs — and prove it learned</title>
+<meta name="description" content="A knowledge pack turns your documentation into a versioned, contamination-guarded fine-tuning artifact with a built-in before/after eval harness. Full walkthrough with measured MLX numbers on Apple Silicon: exact recall of trained facts went 1/20 to 11/20 while the held-out control stayed flat.">
+<link rel="canonical" href="https://agentc-consulting.github.io/knowledge-packs/guide.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Knowledge Packs: fine-tune a small local model on your docs — and prove it learned">
+<meta property="og:description" content="Loss going down is not knowledge going in. The knowledge-pack format makes before/after measurement part of the artifact — with real numbers from a measured MLX run on a Mac.">
+<meta property="og:url" content="https://agentc-consulting.github.io/knowledge-packs/guide.html">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Knowledge Packs: fine-tune a small local model on your docs — and prove it learned",
+  "description": "The knowledge-pack format compiles documentation into curated sources, schema-validated training JSONL, a contamination-guarded held-out eval set, and a JSON manifest — with a mandatory before/after eval harness. Includes measured MLX training and eval numbers from a single Apple M1 Max run.",
+  "author": {
+    "@type": "Organization",
+    "name": "AgentC Consulting",
+    "url": "https://agentc.consulting?ref=kp-pages"
+  },
+  "datePublished": "2026-07-07",
+  "dateModified": "2026-07-07",
+  "url": "https://agentc-consulting.github.io/knowledge-packs/guide.html",
+  "mainEntityOfPage": "https://agentc-consulting.github.io/knowledge-packs/guide.html",
+  "about": ["fine-tuning", "LoRA", "MLX", "Apple Silicon", "LLM evaluation", "synthetic training data", "Crystal programming language"],
+  "proficiencyLevel": "Expert"
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is an LLM knowledge pack?",
+      "acceptedAnswer": {"@type": "Answer", "text": "A knowledge pack is a versioned, portable directory artifact that compiles a body of expertise into four things: curated sources, schema-validated generated training JSONL, a contamination-guarded held-out eval set, and a JSON manifest with hashes, provenance, recipe, base-model compatibility, and license. You install it by LoRA-fine-tuning a small local model, and you prove it worked by running the same eval harness before and after."}
+    },
+    {
+      "@type": "Question",
+      "name": "Did my LoRA actually learn anything?",
+      "acceptedAnswer": {"@type": "Answer", "text": "You cannot tell from the loss curve. In our measured runs, the default learning rate (1e-5) walked training loss from 4.25 down to 1.42 and injected zero facts, while lr 1e-4 on the same data injected facts verifiable at temperature 0. The only reliable check is a held-out before/after eval: run the identical question set against the base model and the adapter and diff the reports."}
+    },
+    {
+      "@type": "Question",
+      "name": "How do I evaluate an LLM before and after fine-tuning on my docs?",
+      "acceptedAnswer": {"@type": "Answer", "text": "Split your source material into train and eval units before generating any training data, generate held-out questions only from eval units, run the identical harness (same questions, prompts, scoring) against the base model and the adapter, and report per-item results with counts before percentages. Add a never-trained control set: if accuracy also rises on material the adapter never saw, your eval is measuring pattern-matching, not knowledge."}
+    },
+    {
+      "@type": "Question",
+      "name": "Can I fine-tune a small model on internal docs on a Mac, without the cloud?",
+      "acceptedAnswer": {"@type": "Answer", "text": "Yes. On one Apple M1 Max (32 GB) with mlx-lm, LoRA training SmolLM-135M-Instruct-4bit for 300 iterations took 11.3 seconds at ~0.22 GB peak memory; a 2000-iteration run took 62.77 seconds at 0.42 GB peak. Data never leaves the machine, and the deterministic generation mode needs no API key at all."}
+    },
+    {
+      "@type": "Question",
+      "name": "How do I teach a Llama (or any small model) my documentation?",
+      "acceptedAnswer": {"@type": "Answer", "text": "Chunk the docs into heading-scoped source units, split units into train/eval by salted hash before generating anything, generate multiple phrasings per fact (including a multiple-choice phrasing — cloze-only training measurably broke format compliance in our run), LoRA-train at a learning rate that actually injects facts, and verify with a before/after eval plus a never-trained control set. Expect measurable recall of trained facts, not framework expertise."}
+    },
+    {
+      "@type": "Question",
+      "name": "Is this grammar-constrained training data generation?",
+      "acceptedAnswer": {"@type": "Answer", "text": "No, and we are precise about that: the structured-model mode uses schema-prompted generation plus Crystal-side typed validation. Every generated record is parsed into typed Crystal classes; wrong enum values, missing fields, or an answer quote that does not appear in the source unit get the record rejected and logged. It is a validation guarantee applied after generation, not constrained decoding."}
+    },
+    {
+      "@type": "Question",
+      "name": "Is there a Crystal language LLM toolchain?",
+      "acceptedAnswer": {"@type": "Answer", "text": "This is one. packsmith is written in Crystal on top of Llamero, the Crystal LLM library, which provides native MLX sessions and API clients behind one structured-output interface plus a deterministic MockBridge that lets the whole spec suite and CI run green with no model on disk."}
+    },
+    {
+      "@type": "Question",
+      "name": "Can you sell a fine-tuned knowledge adapter?",
+      "acceptedAnswer": {"@type": "Answer", "text": "Nobody has built a marketplace for text-model knowledge adapters yet — image-generation LoRA marketplaces prove people pay for portable model deltas, but the text equivalent with measurement built in does not exist. The knowledge-pack format is deliberately shaped for that future (signatures field, strict versioning, eval sets that ship with the pack), and we state that as ambition, not as something that exists today."}
+    }
+  ]
+}
+</script>
+<style>
+:root {
+  --bg: #fdfcfa; --fg: #1f2328; --muted: #59636e; --accent: #b45309; --accent-soft: #fef3e2;
+  --border: #d9d0c3; --code-bg: #f3efe8; --card: #f8f5f0; --good: #1a7f37; --bad: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14110c; --fg: #ece7de; --muted: #a39a8c; --accent: #f5a623; --accent-soft: #2a2114;
+          --border: #3a332a; --code-bg: #201b13; --card: #1b1710; --good: #4ade80; --bad: #f87171; }
+}
+:root[data-theme="light"] {
+  --bg: #fdfcfa; --fg: #1f2328; --muted: #59636e; --accent: #b45309; --accent-soft: #fef3e2;
+  --border: #d9d0c3; --code-bg: #f3efe8; --card: #f8f5f0; --good: #1a7f37; --bad: #b42318;
+}
+:root[data-theme="dark"] {
+  --bg: #14110c; --fg: #ece7de; --muted: #a39a8c; --accent: #f5a623; --accent-soft: #2a2114;
+  --border: #3a332a; --code-bg: #201b13; --card: #1b1710; --good: #4ade80; --bad: #f87171;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem 4rem; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 2.5rem 0 0.5rem; letter-spacing: -0.02em; }
+h2 { font-size: 1.45rem; line-height: 1.25; margin: 3rem 0 0.75rem; letter-spacing: -0.01em;
+     padding-top: 0.75rem; border-top: 1px solid var(--border); }
+h3 { font-size: 1.1rem; margin: 2rem 0 0.5rem; }
+h2 a.anchor, h3 a.anchor { color: inherit; }
+.kicker { color: var(--accent); font-weight: 600; text-transform: uppercase;
+  font-size: 0.8rem; letter-spacing: 0.08em; margin-top: 3rem; }
+.lede { font-size: 1.15rem; color: var(--muted); }
+nav.top { display: flex; gap: 1.25rem; padding: 1rem 0; border-bottom: 1px solid var(--border);
+  font-size: 0.9rem; flex-wrap: wrap; }
+nav.top .brand { font-weight: 700; color: var(--fg); }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 0.9rem 1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55; }
+code { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; }
+:not(pre) > code { background: var(--code-bg); border: 1px solid var(--border);
+  border-radius: 4px; padding: 0.1em 0.35em; font-size: 0.85em; overflow-wrap: anywhere; }
+p, li, footer { overflow-wrap: break-word; }
+.tablewrap { overflow-x: auto; margin: 1rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { border: 1px solid var(--border); padding: 0.45rem 0.7rem; text-align: left;
+  vertical-align: top; white-space: nowrap; }
+td.wrap, th.wrap { white-space: normal; }
+th { background: var(--card); }
+.good { color: var(--good); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+blockquote { margin: 1.25rem 0; padding: 0.75rem 1.1rem; border-left: 3px solid var(--accent);
+  background: var(--accent-soft); border-radius: 0 8px 8px 0; color: var(--fg); }
+blockquote p { margin: 0.25rem 0; }
+.callout { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem 1.2rem; margin: 1.5rem 0; }
+.callout .label { font-weight: 700; font-size: 0.8rem; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--accent); }
+.toc { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1rem 1.4rem; margin: 2rem 0; font-size: 0.95rem; }
+.toc ol { margin: 0.5rem 0 0; padding-left: 1.2rem; }
+.toc li { margin: 0.25rem 0; }
+figure { margin: 1.5rem 0; }
+figcaption { font-size: 0.85rem; color: var(--muted); margin-top: 0.4rem; }
+.stat-row { display: flex; gap: 1rem; flex-wrap: wrap; margin: 1.5rem 0; }
+.stat { flex: 1 1 10rem; background: var(--card); border: 1px solid var(--border);
+  border-radius: 10px; padding: 0.9rem 1rem; }
+.stat .n { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .l { font-size: 0.8rem; color: var(--muted); }
+footer { margin-top: 4rem; padding-top: 1.25rem; border-top: 1px solid var(--border);
+  font-size: 0.9rem; color: var(--muted); }
+ol li, ul li { margin: 0.3rem 0; }
+.fine { font-size: 0.85rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+<nav class="top">
+  <a class="brand" href="./">Knowledge Packs</a>
+  <a href="./guide.html">The guide</a>
+  <a href="https://github.com/AgentC-Consulting/knowledge-packs">GitHub</a>
+  <a href="https://github.com/AgentC-Consulting/knowledge-packs/tree/main/live-run">Live-run evidence</a>
+</nav>
+
+<p class="kicker">Fine-tuning, with receipts</p>
+<h1>Fine-tune a small local model on your docs — and prove it actually learned</h1>
+<p class="lede">Every "fine-tune on your own documents" tutorial ends the same way: train a LoRA,
+run one prompt, eyeball the output, declare victory. This page is the other ending — a portable
+<strong>knowledge pack</strong> format where the eval harness ships inside the artifact, plus the
+real, measured numbers from running it end-to-end on one Mac. Including the run that failed.</p>
+
+<div class="toc">
+<strong>On this page</strong>
+<ol>
+  <li><a href="#concept">What a knowledge pack is</a></li>
+  <li><a href="#silent-failure">The silent failure that motivates everything</a></li>
+  <li><a href="#format">The pack format: split before generate, fail closed</a></li>
+  <li><a href="#walkthrough">Walkthrough: your docs → pack → adapter, on a Mac</a></li>
+  <li><a href="#measured">A measured run — with the control set that keeps it honest</a></li>
+  <li><a href="#methodology">Eval methodology and what we will never claim</a></li>
+  <li><a href="#crystal">Crystal + Llamero: the toolchain under it</a></li>
+  <li><a href="#marketplace">Where this is going</a></li>
+  <li><a href="#faq">FAQ</a></li>
+</ol>
+</div>
+
+<h2 id="concept">1. What a knowledge pack is</h2>
+<p>A <strong>knowledge pack</strong> is a versioned, portable directory artifact that compiles a
+body of expertise into four things:</p>
+<ol>
+  <li>curated <strong>sources</strong> (license and attribution recorded per source unit),</li>
+  <li>schema-validated <strong>generated training JSONL</strong>, every record citing the source units it came from,</li>
+  <li>a contamination-guarded <strong>held-out eval set</strong>, and</li>
+  <li>a <strong>JSON manifest</strong> — hashes, provenance, generation recipe, base-model compatibility, license.</li>
+</ol>
+<p>You "install" a pack by LoRA-fine-tuning a small local model on Apple Silicon (MLX), and you
+prove it worked by running the same eval harness before and after. The eval harness is not an
+optional extra — it is the pack's honesty mechanism, and it is the thing every existing tutorial
+in this space leaves out.</p>
+<p><a href="https://github.com/AgentC-Consulting/knowledge-packs"><code>packsmith</code></a> is
+the CLI that builds, verifies, evaluates and diffs packs. It is written in Crystal, compiles on
+the stock compiler, and its deterministic path runs with no model on disk and no API key.</p>
+
+<h2 id="silent-failure">2. The silent failure that motivates everything</h2>
+<p>Here is a measurement from our reference machine (Apple M1 Max, 32&nbsp;GB), training
+<code>mlx-community/SmolLM-135M-Instruct-4bit</code> with <code>mlx_lm</code>:</p>
+<ul>
+  <li><strong>Default learning rate (1e-5):</strong> training loss walked down from 4.25 to 1.42
+    — a beautiful curve — and injected <strong>zero</strong> of the facts we were training in.
+    Recall probes at temperature 0 came back empty.</li>
+  <li><strong>Same data, same 300 iterations, lr 1e-4:</strong> 11.3 seconds of wall time,
+    ~0.22&nbsp;GB peak memory, and the model reproduced the injected facts verbatim at
+    temperature 0 where the base model could not.</li>
+</ul>
+<p><strong>Loss going down is not knowledge going in.</strong> If your pipeline can't measure the
+difference, you don't have a pipeline — you have a ritual. Everything else on this page is
+machinery for measuring that difference, cheaply enough that you never skip it.</p>
+
+<h2 id="format">3. The pack format: split before generate, fail closed</h2>
+<p>Treat "teach a model X" as a build artifact with provenance, and make measurement part of the
+format itself:</p>
+<pre><code>my-pack/
+  pack.manifest.json          format + provenance + split recipe + sha256 file table
+  sources/curated/*.md        the source material (license + attribution recorded)
+  sources/source_index.jsonl  every source unit: raw &amp; normalized sha256, section, license
+  generated/train.jsonl       schema-validated training records, each citing its source units
+  generated/formats/…         mlx / alpaca / sharegpt rendered views
+  eval/questions.jsonl        held-out questions (answer-free view)
+  eval/answer_key.jsonl       the answers, quotes and scoring rules
+  reports/*.eval.json         before/after eval reports, per-item, published as-is</code></pre>
+<p>Three rules make it honest:</p>
+<ol>
+  <li><strong>Split before generate.</strong> Source units are assigned to train/valid/eval by a
+    salted hash of the unit id, <em>before</em> any example is generated. Eval questions can only
+    be generated from source sections the training data never saw.</li>
+  <li><strong>Fail closed.</strong> The contamination guard — held-out unit-ID exclusion,
+    duplicate-question detection, verbatim-overlap check, n-gram Jaccard threshold — runs at
+    build time and again on <code>verify</code>. Any violation is exit code 5, not a warning.</li>
+  <li><strong>Same harness, both sides.</strong> <code>packsmith eval</code> runs the identical
+    question set, prompts and scoring against the base model and the adapter, and
+    <code>packsmith diff --fail-below-delta</code> turns "did it actually learn?" into a CI
+    assertion.</li>
+</ol>
+<p>The CLI's exit codes are typed so CI can tell failure modes apart: 0 ok · 1 validation or
+eval-threshold failure · 2 usage · 3 missing runtime/model · 4 generation failed schema
+validation · 5 contamination guard · 6 hash/provenance mismatch.</p>
+<p>Generation has <strong>two honest modes</strong>. The deterministic mode (default) is
+template synthesis from the sources — flashcards, section recall, cloze questions with
+sibling-term distractors, exact-command probes. Its quality ceiling is stated plainly: it tests
+memorization and lookup-like recall only, no conceptual synthesis, no troubleshooting judgment.
+The structured-model mode sends each source unit to a generator model (fully local via MLX, or
+an API model) with a JSON schema, and parses every reply into typed Crystal classes — wrong enum
+values, missing fields, or an <code>answer_quote</code> that doesn't appear in the source unit
+get the record rejected and logged. To be precise about the mechanism: that is
+<strong>schema-prompted generation plus typed validation</strong>, not grammar-constrained
+decoding. Either way, the generated JSONL is the artifact of record; the recorded recipe is
+reproducibility <em>evidence</em>, not a promise of byte-identical regeneration against remote
+models.</p>
+
+<h2 id="walkthrough">4. Walkthrough: your docs → pack → adapter, on a Mac</h2>
+<p>You need stock <a href="https://crystal-lang.org">Crystal</a> (tested on 1.20.0) and, for the
+training step, a Python venv with <code>mlx-lm</code>. Nothing leaves your machine.</p>
+<pre><code>git clone https://github.com/AgentC-Consulting/knowledge-packs
+cd knowledge-packs
+shards install
+crystal build src/packsmith.cr -o bin/packsmith
+
+# the demo pack teaches the Amber web framework (docs condensed with attribution)
+./bin/packsmith build packs/amber-framework     # chunk → split → generate → guard → emit
+./bin/packsmith verify packs/amber-framework    # hashes, schemas, contamination — fail closed</code></pre>
+<p>For your own material:</p>
+<pre><code>./bin/packsmith init my-pack --id you.my-docs --name "My Docs"
+# drop curated markdown into my-pack/sources/curated/
+# (every heading-scoped section becomes one provenance-tracked source unit)
+./bin/packsmith build my-pack
+./bin/packsmith verify my-pack</code></pre>
+<p>Training wraps the measured MLX recipe (<code>scripts/train_mlx.sh</code>):</p>
+<pre><code>./bin/packsmith train my-pack --base mlx-community/SmolLM-135M-Instruct-4bit</code></pre>
+<p>Then the part everyone skips — the reason this format exists:</p>
+<pre><code>./bin/packsmith eval my-pack --model BASE --out reports/base.eval.json
+./bin/packsmith eval my-pack --model BASE --adapter ADAPTER --out reports/adapter.eval.json
+./bin/packsmith diff reports/base.eval.json reports/adapter.eval.json \
+  --out reports/diff.json --fail-below-delta 0.10</code></pre>
+<div class="callout">
+<div class="label">The measured MLX recipe (one M1 Max, 32 GB — a reference point, not universal constants)</div>
+<ul>
+  <li>Setup: <code>uv venv &amp;&amp; uv pip install mlx-lm 'transformers&lt;5'</code> — the pin
+    matters; transformers 5.x breaks current mlx-lm imports.</li>
+  <li><code>python -m mlx_lm lora --model mlx-community/SmolLM-135M-Instruct-4bit --train
+    --iters 300 --batch-size 2 --num-layers 8 --learning-rate 1e-4</code> →
+    11.3&nbsp;s wall, ~40 it/s, ~0.22&nbsp;GB peak.</li>
+  <li>GGUF export: <code>mlx_lm fuse --dequantize</code> (not <code>--de-quantize</code>; avoid
+    <code>fuse --export-gguf</code>, which truncates) → llama.cpp
+    <code>convert_hf_to_gguf.py --outtype f16</code> (~9&nbsp;s, valid 258&nbsp;MB for
+    SmolLM-135M).</li>
+  <li>Avoid Gemma e-series "elastic" models for adapters — they train but show no inference
+    effect (upstream bug). Dense bases only.</li>
+</ul>
+</div>
+
+<h2 id="measured">5. A measured run — with the control set that keeps it honest</h2>
+<p>On 2026-07-07 we ran the whole loop on one machine: the Amber framework docs
+(81 markdown files) → deterministic pack build → baseline eval → LoRA train → re-eval.
+Everything below was measured in that run; the per-item reports, eval sets, training data and
+harness scripts are checked in verbatim under
+<a href="https://github.com/AgentC-Consulting/knowledge-packs/tree/main/live-run"><code>live-run/</code></a>
+so you can audit every item.</p>
+<p>The build produced 336 heading-scoped source units, split <em>before generation</em> by salted
+hash into 262 train / 74 eval units, yielding 471 training pairs (each fact trained as two cloze
+phrasings plus one multiple-choice phrasing). Two 50-item eval sets, each 30 multiple-choice +
+20 exact-recall, all scored at temperature 0 with the identical harness on both sides:</p>
+<ul>
+  <li><strong>memorization</strong> — held-out <em>phrasings</em> of facts that ARE in the
+    training data. This measures fact injection.</li>
+  <li><strong>heldout_sources</strong> — facts from the 74 never-trained eval units. This is the
+    overclaiming control: a memorization-only pack should <em>not</em> improve here.</li>
+</ul>
+<p>Training: 2000 iterations, batch 2, 8 layers, lr 1e-4 → <strong>62.77&nbsp;s wall</strong>,
+~33.5 it/s, 0.42&nbsp;GB peak, val loss 4.939 → 0.530. Results, counts before percentages:</p>
+<div class="tablewrap">
+<table>
+  <tr><th>Eval set</th><th class="wrap">Metric</th><th>Base</th><th>Adapter (2000 it)</th></tr>
+  <tr><td rowspan="4"><strong>memorization</strong></td><td>overall</td><td>3/50 (6%)</td><td class="good">17/50 (34%)</td></tr>
+  <tr><td>MC (30)</td><td>2/30</td><td>6/30</td></tr>
+  <tr><td>exact recall (20)</td><td>1/20</td><td class="good">11/20</td></tr>
+  <tr><td>invalid MC rate</td><td>10/50</td><td>2/50</td></tr>
+  <tr><td rowspan="4"><strong>heldout_sources</strong> (control)</td><td>overall</td><td>9/50 (18%)</td><td>7/50 (14%)</td></tr>
+  <tr><td>MC (30)</td><td>7/30</td><td>7/30</td></tr>
+  <tr><td>exact recall (20)</td><td>2/20</td><td>0/20</td></tr>
+  <tr><td>invalid MC rate</td><td>6/50</td><td>0/50</td></tr>
+</table>
+</div>
+<div class="stat-row">
+  <div class="stat"><div class="n good">1/20 → 11/20</div><div class="l">exact recall of trained facts, held-out phrasings, temp 0 — the headline signal</div></div>
+  <div class="stat"><div class="n">9/50 → 7/50</div><div class="l">never-trained control set: flat, as an honest memorization pack predicts</div></div>
+  <div class="stat"><div class="n">62.77 s</div><div class="l">wall-clock to train the adapter (M1 Max, 0.42 GB peak)</div></div>
+</div>
+<p><strong>The honest read:</strong> fact injection is real and measured — and the control set
+behaved exactly as a memorization-only pack predicts: no improvement on never-trained source
+units. The adapter learned the facts it was trained on, <em>not</em> "the Amber framework."
+That distinction is the entire point of shipping two eval sets.</p>
+
+<h3 id="ablations">The ablations, including the one that broke</h3>
+<ul>
+  <li><strong>4000 iterations</strong> (123.2&nbsp;s): memorization 18/50, control 5/50, val loss
+    ticked up 0.530 → 0.546. Diminishing returns; 2000 kept as primary.</li>
+  <li><strong>Cloze-only training data</strong> (the first attempt): exact recall improved
+    1/20 → 7/20, but multiple-choice <span class="bad">collapsed 8/30 → 1/30</span> with 25/50
+    invalid responses — the adapter answered every MC question with a term instead of a letter.
+    Fine-tuning had damaged format compliance while injecting facts, and no loss curve showed it.
+    Fixed by adding MC-format pairs to the training data. If you take one thing from this page:
+    <em>this failure is invisible to every "eyeball the inference" tutorial.</em></li>
+</ul>
+
+<h3 id="caveats">Caveats — published alongside the numbers, always</h3>
+<ol class="fine">
+  <li>135M-parameter 4-bit model: floor-level capability; MC even after training (6/30) is at or
+    below the 25% guessing chance — only the exact-recall probes show clear signal. The headline
+    is the recall delta, not MC.</li>
+  <li>50-item eval sets: no confidence intervals at this n; counts are reported, percentages are
+    decoration. Our own spec requires 100–200 MC items plus 30–50 hand-reviewed questions for any
+    public headline number — <strong>this run's questions are synthetic and not hand-reviewed</strong>,
+    so treat these as lab notes and run the harness yourself.</li>
+  <li>Deterministic template generation: tests memorization and lookup-like recall only — no
+    conceptual synthesis, no troubleshooting judgment.</li>
+  <li>The memorization set shares facts with training by design (that is what it measures); only
+    phrasings are held out. The heldout_sources set is the guard against overclaiming.</li>
+  <li>Base-vs-adapter differences on the control set (recall 2/20 → 0/20) are single-item-scale
+    noise.</li>
+  <li>The Amber framework is MIT-licensed; its docs repository has no explicit LICENSE file, so
+    sources are condensed with attribution recorded in the pack manifest.</li>
+  <li>The run's MC parser accepts the first standalone A–D letter anywhere in the completion —
+    generous to both models equally, stated for reproducibility.</li>
+</ol>
+<p>Reproduction commands, artifact sha256 hashes (training data, both eval sets, the adapter),
+and the full per-item reports are in
+<a href="https://github.com/AgentC-Consulting/knowledge-packs/blob/main/live-run/RESULTS.md"><code>live-run/RESULTS.md</code></a>.</p>
+
+<h2 id="methodology">6. Eval methodology and what we will never claim</h2>
+<p>Two probe types produce headline numbers:</p>
+<ul>
+  <li><strong>Multiple choice</strong> — the model answers as JSON; the reply is parsed into a
+    typed enum (<code>A|B|C|D</code>). Invalid JSON or an out-of-set answer gets one bounded
+    retry that names the failure and repeats the schema; still-invalid scores <em>wrong</em>, and
+    the invalid rate is reported separately, per item. (Watch that invalid rate: it is where the
+    cloze-only format collapse showed up.)</li>
+  <li><strong>Exact recall at temperature 0</strong> — commands, class names, config keys, scored
+    by normalized exact match or answer-key regex.</li>
+</ul>
+<p>Reports carry counts before percentages, per-item records, and the eval-set hash —
+<code>diff</code> refuses to compare reports from different eval sets. The only claim shape the
+format supports:</p>
+<blockquote><p>"On this held-out eval set generated from source sections excluded from training
+data, the adapter improved measured answer accuracy from X to Y under this harness."</p></blockquote>
+<p>And the fine print, published verbatim because it is true:</p>
+<blockquote><p>This does not turn a small model into a reliable framework expert. It tests
+whether a local adapter measurably improves source-specific recall and simple usage knowledge
+under a disclosed eval harness.</p></blockquote>
+<p>Things this project will never claim: general framework mastery, production coding
+reliability, benchmark superiority, cross-model transfer, or grammar-constrained decoding. The
+two hardest failure modes are designed against, not wished away: <strong>self-flattering
+synthetic evals</strong> (countered by split-before-generate, separate train/eval prompts and
+schemas, deterministic exact-fact probes, per-item published reports, the identical harness on
+both sides, and a hand-review requirement before any headline) and <strong>silent training
+failure</strong> (countered by making before/after eval the happy path and
+<code>--fail-below-delta</code> a gate). If an adapter fails to improve its pack's eval, that
+failure gets published too.</p>
+
+<h2 id="crystal">7. Crystal + Llamero: the toolchain under it</h2>
+<p><code>packsmith</code> is written in <a href="https://crystal-lang.org">Crystal</a> — a
+compiled, typed language — on top of
+<a href="https://github.com/crimson-knight/llamero">Llamero</a>, the Crystal LLM library. That
+buys three things the Python incumbents don't have:</p>
+<ul>
+  <li><strong>Typed validation as a language feature.</strong> Generated records and eval answers
+    parse into real Crystal classes and enums; an out-of-set answer raises with the raw text
+    preserved. The schema contract is enforced by the compiler's type system, not by a
+    best-effort post-hoc filter.</li>
+  <li><strong>One structured-output interface</strong> across native MLX sessions and API
+    clients (OpenAI-compatible, Anthropic, Groq, OpenRouter), so the same generation code runs
+    fully local or against an API.</li>
+  <li><strong>A deterministic MockBridge</strong>, so the entire spec suite and CI run green on
+    stock Crystal with no model on disk and no API key — the eval plumbing is provable
+    everywhere, including GitHub Actions.</li>
+</ul>
+<p>If you searched for a Crystal-language LLM toolchain and found nothing: this is it, and
+Llamero underneath it is the library the ecosystem was missing.</p>
+
+<h2 id="marketplace">8. Where this is going</h2>
+<p>Today: build packs from your own docs and prove them locally. The direction we're building
+toward — stated as ambition, not as something that exists — is a <strong>marketplace of
+installable, signed knowledge packs</strong>: buy the "Amber framework" pack or publish your own
+"internal-API" pack, each shipping its eval set so every claim is checkable on your machine
+before you trust it. The manifest's <code>signatures[]</code> field and strict format versioning
+are already shaped for that future. Image-generation LoRA marketplaces prove people pay for
+portable model deltas; nobody has built the text-model knowledge equivalent with measurement
+built in. We think measurement <em>is</em> the product.</p>
+
+<h2 id="faq">9. FAQ</h2>
+
+<h3 id="faq-knowledge-pack">What is an LLM knowledge pack?</h3>
+<p>A versioned, portable directory artifact that compiles a body of expertise into curated
+sources, schema-validated generated training JSONL, a contamination-guarded held-out eval set,
+and a JSON manifest (hashes, provenance, recipe, base-model compatibility, license). You install
+it by LoRA-fine-tuning a small local model; you prove it worked by running the same eval harness
+before and after. <a href="#concept">Details above.</a></p>
+
+<h3 id="faq-lora-learn">Did my LoRA actually learn anything?</h3>
+<p>You cannot tell from the loss curve — we measured a run where loss fell 4.25 → 1.42 and zero
+facts went in, and another where fine-tuning injected facts while quietly destroying the model's
+ability to answer multiple-choice questions in the right format. The only reliable check is a
+held-out before/after eval with the identical harness on both sides, plus an invalid-response
+rate so format damage shows up. <a href="#silent-failure">The silent-failure story</a> and
+<a href="#ablations">the format-collapse ablation</a> are both on this page with numbers.</p>
+
+<h3 id="faq-before-after">How do I evaluate an LLM before and after fine-tuning on my docs?</h3>
+<p>Split your sources into train/eval units <em>before</em> generating any data; generate
+held-out questions only from eval units; run the identical questions, prompts and scoring
+against base and adapter; report per-item results with counts before percentages. And add a
+never-trained <strong>control set</strong> — if accuracy rises on material the adapter never
+saw, your eval is measuring pattern-matching, not knowledge.
+<a href="#methodology">Methodology</a>, <a href="#measured">worked example with real numbers</a>.</p>
+
+<h3 id="faq-mac">Can I fine-tune a small model on internal docs on a Mac, without the cloud?</h3>
+<p>Yes — measured on one M1 Max (32&nbsp;GB): 300 LoRA iterations on
+SmolLM-135M-Instruct-4bit took 11.3&nbsp;s at ~0.22&nbsp;GB peak; the 2000-iteration run behind
+the numbers above took 62.77&nbsp;s at 0.42&nbsp;GB. Your documents never leave the machine, and
+the deterministic generation mode needs no API key. <a href="#walkthrough">Walkthrough.</a></p>
+
+<h3 id="faq-teach">How do I teach a Llama (or any small model) my documentation?</h3>
+<p>Chunk docs into heading-scoped units; split before generating; train each fact in several
+phrasings <em>including a multiple-choice phrasing</em> (cloze-only training measurably broke
+format compliance in our run); use a learning rate that actually injects facts (1e-4 worked
+where the 1e-5 default silently didn't, on our setup); verify with before/after eval plus a
+control set. Expect measurable recall of trained facts — not framework expertise. That
+expectation-setting is <a href="#methodology">the fine print</a>, published verbatim.</p>
+
+<h3 id="faq-grammar">Is this grammar-constrained training data generation?</h3>
+<p>No — and we're precise about it. The structured-model mode is <strong>schema-prompted
+generation plus Crystal-side typed validation</strong>: the schema travels in the prompt, and
+every reply is parsed into typed classes, with wrong enums, missing fields, or unanswerable
+<code>answer_quote</code>s rejected and logged. That's a validation guarantee after generation,
+not constrained decoding — different mechanism, same practical outcome for dataset hygiene:
+nothing malformed reaches the training set, and every rejection is on the record.</p>
+
+<h3 id="faq-crystal">Is there a Crystal language LLM toolchain?</h3>
+<p>This is one — <code>packsmith</code> on top of
+<a href="https://github.com/crimson-knight/llamero">Llamero</a>, which provides native MLX
+sessions and API clients behind a single structured-output interface, plus the deterministic
+MockBridge that keeps CI green with no models. <a href="#crystal">More above.</a></p>
+
+<h3 id="faq-sell">Can you sell a fine-tuned knowledge adapter?</h3>
+<p>Not on any existing marketplace — text-model knowledge adapters with built-in measurement
+don't have one yet, though image-LoRA marketplaces prove the monetization pattern. The pack
+format is deliberately marketplace-shaped (signatures, strict versioning, eval sets that travel
+with the pack), and building toward that is <a href="#marketplace">our stated, explicitly
+aspirational direction</a>.</p>
+
+<footer>
+<p>Everything on this page is either measured on the machine described (with per-item reports
+checked in under <a href="https://github.com/AgentC-Consulting/knowledge-packs/tree/main/live-run"><code>live-run/</code></a>)
+or framed as run-it-yourself. MIT licensed.</p>
+<p>Built by the team at <a href="https://agentc.consulting?ref=kp-pages">AgentC Consulting</a> —
+we help teams ship local-first AI they can actually trust.</p>
+</footer>
+</main>
+</body>
+</html>

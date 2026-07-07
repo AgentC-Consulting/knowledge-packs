@@ -28,6 +28,11 @@ Key facts:
 
 - [README](README.md): the full walkthrough — problem, format, quickstart, training recipe,
   eval methodology, measured-numbers policy, exit codes.
+- [Guide (Pages site)](https://agentc-consulting.github.io/knowledge-packs/guide.html): long-form
+  version with the measured before/after numbers, ablations (including the cloze-only
+  format-compliance collapse) and FAQ.
+- [live-run/RESULTS.md](live-run/RESULTS.md): the measured run on record — per-item reports,
+  eval sets, training data, artifact hashes, caveats verbatim.
 - [Pack manifest schema](schemas/pack.manifest.schema.json): the format contract.
 - [Training item schema](schemas/training_item.v1.json): generated training record shape.
 - [Eval item schema](schemas/eval_item.v1.json): held-out eval record shape.

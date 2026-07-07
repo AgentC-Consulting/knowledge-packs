@@ -1,0 +1,14 @@
+{
+  "docs_root": "/Users/crimsonknight/open_source_coding_projects/amber_docs",
+  "salt": "kp-amber-v1",
+  "seed": 20260707,
+  "units_total": 336,
+  "units_train": 262,
+  "units_eval": 74,
+  "facts_train": 165,
+  "facts_eval": 68,
+  "train_pairs": 471,
+  "valid_pairs": 24,
+  "eval_memorization": 50,
+  "eval_heldout": 50
+}
