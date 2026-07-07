@@ -28,12 +28,13 @@ packsmith diff reports/base.eval.json reports/adapter.eval.json --fail-below-del
 Every local fine-tuning tutorial ends the same way: train a LoRA, run one prompt, eyeball the
 output, declare victory.
 
-Here is what that hides. On our reference machine (M1 Max, 32 GB), training
-`mlx-community/SmolLM-135M-Instruct-4bit` with mlx_lm's **default learning rate (1e-5)** walked
-training loss down from 4.25 to 1.42 — a beautiful curve — and injected **zero** of the facts we
-were training in. Recall probes at temperature 0 came back empty. Same data, same 300 iterations,
-**lr 1e-4**: 11.3 seconds of wall time, ~0.22 GB peak memory, and the model reproduced the
-injected facts verbatim at temperature 0 where the base model could not.
+Here is what that hides. On our reference machine (M1 Max, 32 GB), we trained
+`mlx-community/SmolLM-135M-Instruct-4bit` twice on the identical 471-pair dataset for the
+identical 2000 iterations — only the learning rate differed. With mlx_lm's **default lr (1e-5)**,
+validation loss walked down from 4.94 to 1.96 — a beautiful curve — and recall of trained facts
+barely moved: 2/20 vs the base model's 1/20. With **lr 1e-4**, validation loss reached 0.53 and
+recall of trained facts went to 11/20. Both per-item eval reports are checked in
+([`live-run/reports/`](live-run/reports/)) so you can audit every answer.
 
 Loss going down is not knowledge going in. If your pipeline can't measure the difference, you
 don't have a pipeline — you have a ritual.
@@ -70,7 +71,7 @@ Three rules make it honest:
 ## Quickstart
 
 You need stock [Crystal](https://crystal-lang.org) (tested on 1.20.0). No models, no API keys —
-the deterministic path runs everywhere, including CI.
+the deterministic path runs anywhere Crystal builds, including CI.
 
 ```bash
 git clone https://github.com/AgentC-Consulting/knowledge-packs
@@ -156,7 +157,7 @@ The eval harness scores two probe types for headline numbers:
 Reports carry counts before percentages (`74/120`, then the ratio), per-item records, and the
 eval-set hash — `diff` refuses to compare reports from different eval sets.
 
-### Measured results
+### Measured results (packsmith-native)
 
 | Pack | Base model | Base eval | Adapter eval | Delta | Report |
 | ---- | ---------- | --------- | ------------ | ----- | ------ |
@@ -171,13 +172,20 @@ whole procedure.
 The demo pack's manifest lists its base models with role `target` (expected to work) rather than
 `tested` (before/after run on record) for exactly this reason.
 
-One measured before/after run IS on record — it predates `packsmith` (standalone Python harness,
-same format rules), so it doesn't populate the table above, but the per-item reports, eval sets,
-training data and write-up are checked in verbatim under [`live-run/`](live-run/). Headline
-signal: exact recall of trained facts went 1/20 → 11/20 under held-out phrasings while the
-never-trained control set stayed flat (9/50 → 7/50) — fact injection is real, and the adapter
-learned the facts, not the framework. Questions were synthetic and not hand-reviewed: lab notes,
-not a headline. Full caveats in [`live-run/RESULTS.md`](live-run/RESULTS.md).
+One measured before/after run IS on record — it predates `packsmith` (a standalone Python
+harness following the same split-before-generate and fail-closed rules, but with simpler scoring:
+first-letter MC parse with no retry, normalized-substring recall — deviations enumerated in
+[`live-run/RESULTS.md`](live-run/RESULTS.md)). It doesn't populate the table above, but the
+per-item reports, eval sets, training data and write-up are checked in verbatim under
+[`live-run/`](live-run/). Its two eval sets measure different things: the **memorization** set
+probes *trained* facts under held-out question templates (a fact-injection probe — deliberately
+not a source-held-out eval), while the **heldout_sources** control set draws only from source
+units that contributed no training example. Signal: recall of trained facts (normalized-substring
+match at temp 0) went 1/20 → 11/20 while the control set showed no gain (9/50 → 7/50) — fact
+injection is real, and the flat control is consistent with the adapter learning the trained
+facts rather than "the framework" (a 50-item synthetic control bounds that claim; it cannot
+prove it). Questions were synthetic and not hand-reviewed: lab notes, not a headline. Full
+caveats in [`live-run/RESULTS.md`](live-run/RESULTS.md).
 
 ## The honest fine print
 
@@ -196,7 +204,7 @@ And the two hardest failure modes are designed against, not wished away:
   deterministic exact-fact probes, per-item published reports, identical harness both sides,
   fail-closed guard. Any headline number we ever publish must additionally include 30–50
   manually reviewed held-out questions — synthetic-only numbers don't headline.
-- **Silent training failure** (the lr 1e-5 story above): before/after eval is mandatory in the
+- **Silent training failure** (the lr 1e-5 measurement above): before/after eval is the built-in
   happy path, and `diff --fail-below-delta` makes it a gate, not a suggestion.
 
 ## Exit codes
@@ -215,19 +223,24 @@ And the two hardest failure modes are designed against, not wished away:
 
 Everything below was measured on one M1 Max (32 GB); treat it as a reference point.
 
-- Setup: `uv venv && uv pip install mlx-lm 'transformers<5'` — the pin matters, transformers 5.x
-  breaks current mlx-lm imports.
-- `python -m mlx_lm lora --model mlx-community/SmolLM-135M-Instruct-4bit --train --iters 300
-  --batch-size 2 --num-layers 8 --learning-rate 1e-4` → 11.3 s wall, ~40 it/s, ~0.22 GB peak;
-  temp-0 exact-recall of injected facts verified (base model could not).
-- Default lr 1e-5: loss 4.25 → 1.42, **no** fact injection. This is the whole pitch for
-  mandatory before/after eval.
-- GGUF export (`scripts/export_gguf.sh`): `mlx_lm fuse --dequantize` (not `--de-quantize`; avoid
-  `fuse --export-gguf`, which truncates) → llama.cpp `convert_hf_to_gguf.py --outtype f16`
-  (~9 s, valid 258 MB for SmolLM-135M). Inference via `llama-simple-chat` / `llama-completion`.
-- Bases: SmolLM-135M-Instruct-4bit (cached, exercised), Qwen3-0.6B-4bit (target). Avoid Gemma
-  e-series "elastic" models for adapters — they train but show no inference effect (upstream
-  bug). Dense bases only.
+- Setup: `uv venv && uv pip install mlx-lm 'transformers<5'` — the pin matters: with mlx-lm
+  0.31.3, transformers 5.x broke the import (4.57.6 works).
+- `python -m mlx_lm lora --model mlx-community/SmolLM-135M-Instruct-4bit --train --iters 2000
+  --batch-size 2 --num-layers 8 --learning-rate 1e-4` on the 471-pair Amber dataset → 62.8 s
+  wall, ~33 it/s, 0.42 GB peak. A 300-iteration run takes ~11 s: cheap enough that skipping the
+  before/after eval saves you nothing.
+- Default lr 1e-5, same data, same 2000 iterations: val loss 4.94 → 1.96 with recall of trained
+  facts at 2/20 vs the base model's 1/20 (lr 1e-4 reached 11/20). Loss fell; almost nothing went
+  in. This is the whole pitch for making before/after eval the default path. Reports:
+  [`live-run/reports/`](live-run/reports/).
+- GGUF export (`scripts/export_gguf.sh`): `mlx_lm fuse --dequantize` (not `--de-quantize`; with
+  mlx-lm 0.31.3 in our run, `fuse --export-gguf` produced a truncated file — use the two-step
+  path) → llama.cpp `convert_hf_to_gguf.py --outtype f16` (~9 s, valid 258 MB for SmolLM-135M).
+  Inference via `llama-simple-chat` / `llama-completion`.
+- Bases: SmolLM-135M-Instruct-4bit (cached, exercised), Qwen3-0.6B-4bit (target). In our July
+  2026 runs (mlx-lm 0.31.3), LoRA adapters on Gemma e-series "elastic" checkpoints trained but
+  showed no visible inference effect; we did not isolate the cause, so we stick to dense bases.
+  A local observation, not an upstream verdict.
 
 ## Where this is going
 
@@ -236,8 +249,8 @@ toward — stated as ambition, not as something that exists — is a marketplace
 signed knowledge packs: buy the "Amber framework" pack or publish your own "internal-API" pack,
 each shipping its eval set so every claim is checkable on your machine before you trust it. The
 manifest's `signatures[]` field and the strict format versioning are already shaped for that
-future. Image-generation LoRA marketplaces prove people pay for portable model deltas; nobody
-has built the text-model knowledge equivalent with measurement built in. We think measurement
+future. Image-generation LoRA marketplaces prove people pay for portable model deltas; we have
+not found a text-model knowledge equivalent with measurement built in. We think measurement
 is the product.
 
 ## Crystal + Llamero
@@ -259,8 +272,10 @@ packs/          amber-framework (flagship demo), llamero-docs (CI fixture)
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Demo pack sources are condensed from the Amber Framework
-documentation (MIT), with attribution recorded in each pack manifest.
+MIT — see [LICENSE](LICENSE). The demo pack's source units are condensed and rewritten from the
+Amber Framework documentation, with attribution recorded in the pack manifest. The Amber
+framework itself is MIT; its docs repository carries no explicit LICENSE file, which is why the
+pack ships rewritten units rather than verbatim copies.
 
 ---
 

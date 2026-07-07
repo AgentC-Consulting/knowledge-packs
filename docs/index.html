@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Knowledge Packs — fine-tune a local model on your docs, and prove it</title>
-<meta name="description" content="Knowledge packs: a versioned, contamination-guarded format for fine-tuning small local models on your documentation, with a mandatory before/after eval harness. Built in Crystal, trained with MLX on Apple Silicon, measured — never eyeballed.">
+<meta name="description" content="Knowledge packs: a versioned, contamination-guarded format for fine-tuning small local models on your documentation, with a built-in before/after eval harness. Built in Crystal, trained with MLX on Apple Silicon, measured — never eyeballed.">
 <link rel="canonical" href="https://agentc-consulting.github.io/knowledge-packs/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Knowledge Packs — fine-tune a local model on your docs, and prove it">
@@ -17,7 +17,7 @@
   "@type": "WebSite",
   "name": "Knowledge Packs",
   "url": "https://agentc-consulting.github.io/knowledge-packs/",
-  "description": "A versioned, contamination-guarded format for fine-tuning small local models on documentation, with a mandatory before/after eval harness.",
+  "description": "A versioned, contamination-guarded format for fine-tuning small local models on documentation, with a built-in before/after eval harness.",
   "publisher": {
     "@type": "Organization",
     "name": "AgentC Consulting",
@@ -102,18 +102,20 @@ packsmith eval  … --out base.eval.json     # identical harness, before and aft
 packsmith diff  base.eval.json adapter.eval.json --fail-below-delta 0.10</code></pre>
 
 <h2>Measured, not vibed</h2>
-<p>One M1 Max, one afternoon, per-item reports checked in. Exact recall of trained facts under
-held-out phrasings, temperature 0:</p>
-<div class="stat-row">
-  <div class="stat"><div class="n good">1/20 → 11/20</div><div class="l">recall of trained facts (base → adapter)</div></div>
-  <div class="stat"><div class="n">9/50 → 7/50</div><div class="l">never-trained control set — flat, which is the honest outcome</div></div>
-  <div class="stat"><div class="n">62.77 s</div><div class="l">training wall-clock, 0.42 GB peak, fully local</div></div>
-</div>
+<p>One M1 Max, one afternoon, per-item reports checked in. These are <strong>lab notes, not
+benchmarks</strong> — the eval questions are synthetic and not yet hand-reviewed, and our own
+spec forbids headlining synthetic-only numbers. With that stated first: in the measured run,
+recall of trained facts (normalized-substring match at temperature 0, under held-out question
+templates) went <strong>1/20 → 11/20</strong>, while the held-out-source control set — whose
+units contributed zero training examples — showed no measurable gain (9/50 → 7/50). Training
+took 62.77&nbsp;s at 0.42&nbsp;GB peak, fully local.</p>
 <p>The same experiments also caught two failure modes no loss curve shows: the default learning
-rate that trains loss down while injecting <em>zero</em> facts, and a cloze-only dataset that
+rate that walks validation loss from 4.94 to 1.96 while recall of trained facts barely moves
+(2/20 vs base 1/20 — same data, same iterations as the run above), and a cloze-only dataset that
 injected facts while collapsing multiple-choice format compliance to 1/30. Both are written up
 with full numbers and caveats — the eval questions are synthetic and not yet hand-reviewed, so
-read them as lab notes and <a href="./guide.html#measured">run the harness yourself</a>.</p>
+read everything here as lab notes and <a href="./guide.html#measured">run the harness
+yourself</a>.</p>
 
 <h2>Read the guide</h2>
 <div class="cards">
@@ -134,9 +136,9 @@ read them as lab notes and <a href="./guide.html#measured">run the harness yours
 <h2>Built in Crystal, on Llamero</h2>
 <p><code>packsmith</code> compiles on stock <a href="https://crystal-lang.org">Crystal</a> and
 runs its whole spec suite against <a href="https://github.com/crimson-knight/llamero">Llamero</a>'s
-deterministic MockBridge — no models, no keys, green in CI. Typed schema validation is a
-language feature here, not a post-hoc filter. <a href="./guide.html#crystal">Why that
-matters.</a></p>
+deterministic MockBridge — no models, no keys, green in CI. Generated records parse into real
+Crystal classes and enums — typed validation at parse time, not a best-effort post-hoc filter.
+<a href="./guide.html#crystal">Why that matters.</a></p>
 
 <footer>
 <p>MIT licensed. Source, packs, schemas and the live-run evidence:

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Knowledge Packs: fine-tune a small local model on your docs — and prove it learned</title>
-<meta name="description" content="A knowledge pack turns your documentation into a versioned, contamination-guarded fine-tuning artifact with a built-in before/after eval harness. Full walkthrough with measured MLX numbers on Apple Silicon: exact recall of trained facts went 1/20 to 11/20 while the held-out control stayed flat.">
+<meta name="description" content="A knowledge pack turns your documentation into a versioned, contamination-guarded fine-tuning artifact with a built-in before/after eval harness. Full walkthrough with the measured MLX numbers from one lab-note run on Apple Silicon — per-item reports published, caveats attached, and the whole harness is a run-it-yourself command.">
 <link rel="canonical" href="https://agentc-consulting.github.io/knowledge-packs/guide.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Knowledge Packs: fine-tune a small local model on your docs — and prove it learned">
@@ -16,7 +16,7 @@
   "@context": "https://schema.org",
   "@type": "TechArticle",
   "headline": "Knowledge Packs: fine-tune a small local model on your docs — and prove it learned",
-  "description": "The knowledge-pack format compiles documentation into curated sources, schema-validated training JSONL, a contamination-guarded held-out eval set, and a JSON manifest — with a mandatory before/after eval harness. Includes measured MLX training and eval numbers from a single Apple M1 Max run.",
+  "description": "The knowledge-pack format compiles documentation into curated sources, schema-validated training JSONL, a contamination-guarded held-out eval set, and a JSON manifest — with a built-in before/after eval harness. Includes measured MLX training and eval numbers from a single Apple M1 Max lab-note run with synthetic, not-yet-hand-reviewed questions.",
   "author": {
     "@type": "Organization",
     "name": "AgentC Consulting",
@@ -43,22 +43,22 @@
     {
       "@type": "Question",
       "name": "Did my LoRA actually learn anything?",
-      "acceptedAnswer": {"@type": "Answer", "text": "You cannot tell from the loss curve. In our measured runs, the default learning rate (1e-5) walked training loss from 4.25 down to 1.42 and injected zero facts, while lr 1e-4 on the same data injected facts verifiable at temperature 0. The only reliable check is a held-out before/after eval: run the identical question set against the base model and the adapter and diff the reports."}
+      "acceptedAnswer": {"@type": "Answer", "text": "You cannot tell from the loss curve. In our measured run — identical data, identical 2000 iterations, only the learning rate differing — the default lr (1e-5) walked validation loss from 4.94 down to 1.96 while recall of trained facts barely moved (2/20 vs the base model’s 1/20), and lr 1e-4 reached 11/20. Per-item reports for both are published. The only reliable check is a held-out before/after eval: run the identical question set against the base model and the adapter and diff the reports."}
     },
     {
       "@type": "Question",
       "name": "How do I evaluate an LLM before and after fine-tuning on my docs?",
-      "acceptedAnswer": {"@type": "Answer", "text": "Split your source material into train and eval units before generating any training data, generate held-out questions only from eval units, run the identical harness (same questions, prompts, scoring) against the base model and the adapter, and report per-item results with counts before percentages. Add a never-trained control set: if accuracy also rises on material the adapter never saw, your eval is measuring pattern-matching, not knowledge."}
+      "acceptedAnswer": {"@type": "Answer", "text": "Split your source material into train and eval units before generating any training data, generate held-out questions only from eval units, run the identical harness (same questions, prompts, scoring) against the base model and the adapter, and report per-item results with counts before percentages. Add a control set drawn from source units excluded from training-data generation: if accuracy also rises there, your eval is measuring pattern-matching, not knowledge."}
     },
     {
       "@type": "Question",
       "name": "Can I fine-tune a small model on internal docs on a Mac, without the cloud?",
-      "acceptedAnswer": {"@type": "Answer", "text": "Yes. On one Apple M1 Max (32 GB) with mlx-lm, LoRA training SmolLM-135M-Instruct-4bit for 300 iterations took 11.3 seconds at ~0.22 GB peak memory; a 2000-iteration run took 62.77 seconds at 0.42 GB peak. Data never leaves the machine, and the deterministic generation mode needs no API key at all."}
+      "acceptedAnswer": {"@type": "Answer", "text": "Yes. On one Apple M1 Max (32 GB) with mlx-lm, the published 2000-iteration LoRA run on SmolLM-135M-Instruct-4bit took 62.77 seconds at 0.42 GB peak memory (~33 it/s; a 300-iteration run takes about 11 seconds). Data never leaves the machine, and the deterministic generation mode needs no API key at all."}
     },
     {
       "@type": "Question",
       "name": "How do I teach a Llama (or any small model) my documentation?",
-      "acceptedAnswer": {"@type": "Answer", "text": "Chunk the docs into heading-scoped source units, split units into train/eval by salted hash before generating anything, generate multiple phrasings per fact (including a multiple-choice phrasing — cloze-only training measurably broke format compliance in our run), LoRA-train at a learning rate that actually injects facts, and verify with a before/after eval plus a never-trained control set. Expect measurable recall of trained facts, not framework expertise."}
+      "acceptedAnswer": {"@type": "Answer", "text": "Chunk the docs into heading-scoped source units, split units into train/eval by salted hash before generating anything, generate multiple phrasings per fact (including a multiple-choice phrasing — cloze-only training measurably broke format compliance in our run), LoRA-train at a learning rate that actually injects facts, and verify with a before/after eval plus a control set drawn from source units excluded from training-data generation. Expect measurable recall of trained facts, not framework expertise."}
     },
     {
       "@type": "Question",
@@ -73,7 +73,7 @@
     {
       "@type": "Question",
       "name": "Can you sell a fine-tuned knowledge adapter?",
-      "acceptedAnswer": {"@type": "Answer", "text": "Nobody has built a marketplace for text-model knowledge adapters yet — image-generation LoRA marketplaces prove people pay for portable model deltas, but the text equivalent with measurement built in does not exist. The knowledge-pack format is deliberately shaped for that future (signatures field, strict versioning, eval sets that ship with the pack), and we state that as ambition, not as something that exists today."}
+      "acceptedAnswer": {"@type": "Answer", "text": "We have not found one — image-generation LoRA marketplaces prove people pay for portable model deltas, but we know of no text-model knowledge-adapter marketplace with measurement built in. The knowledge-pack format is deliberately shaped for that future (signatures field, strict versioning, eval sets that ship with the pack), and we state that as ambition, not as something that exists today."}
     }
   ]
 }
@@ -200,15 +200,18 @@ the CLI that builds, verifies, evaluates and diffs packs. It is written in Cryst
 the stock compiler, and its deterministic path runs with no model on disk and no API key.</p>
 
 <h2 id="silent-failure">2. The silent failure that motivates everything</h2>
-<p>Here is a measurement from our reference machine (Apple M1 Max, 32&nbsp;GB), training
-<code>mlx-community/SmolLM-135M-Instruct-4bit</code> with <code>mlx_lm</code>:</p>
+<p>Here is a measurement from our reference machine (Apple M1 Max, 32&nbsp;GB): we trained
+<code>mlx-community/SmolLM-135M-Instruct-4bit</code> with <code>mlx_lm</code> twice on the
+identical 471-pair dataset for the identical 2000 iterations — only the learning rate differed.
+Both per-item eval reports are checked in under
+<a href="https://github.com/AgentC-Consulting/knowledge-packs/tree/main/live-run/reports"><code>live-run/reports/</code></a>:</p>
 <ul>
-  <li><strong>Default learning rate (1e-5):</strong> training loss walked down from 4.25 to 1.42
-    — a beautiful curve — and injected <strong>zero</strong> of the facts we were training in.
-    Recall probes at temperature 0 came back empty.</li>
-  <li><strong>Same data, same 300 iterations, lr 1e-4:</strong> 11.3 seconds of wall time,
-    ~0.22&nbsp;GB peak memory, and the model reproduced the injected facts verbatim at
-    temperature 0 where the base model could not.</li>
+  <li><strong>Default learning rate (1e-5):</strong> validation loss walked down from 4.94 to
+    1.96 — a beautiful curve — and recall of trained facts barely moved:
+    <strong>2/20</strong> vs the base model&rsquo;s 1/20 at temperature 0.</li>
+  <li><strong>Same data, same 2000 iterations, lr 1e-4:</strong> validation loss reached 0.53
+    and recall of trained facts went to <strong>11/20</strong> — 62.8 seconds of wall time,
+    0.42&nbsp;GB peak memory.</li>
 </ul>
 <p><strong>Loss going down is not knowledge going in.</strong> If your pipeline can't measure the
 difference, you don't have a pipeline — you have a ritual. Everything else on this page is
@@ -283,16 +286,18 @@ crystal build src/packsmith.cr -o bin/packsmith
 <div class="label">The measured MLX recipe (one M1 Max, 32 GB — a reference point, not universal constants)</div>
 <ul>
   <li>Setup: <code>uv venv &amp;&amp; uv pip install mlx-lm 'transformers&lt;5'</code> — the pin
-    matters; transformers 5.x breaks current mlx-lm imports.</li>
+    matters: with mlx-lm 0.31.3, transformers 5.x broke the import (4.57.6 works).</li>
   <li><code>python -m mlx_lm lora --model mlx-community/SmolLM-135M-Instruct-4bit --train
-    --iters 300 --batch-size 2 --num-layers 8 --learning-rate 1e-4</code> →
-    11.3&nbsp;s wall, ~40 it/s, ~0.22&nbsp;GB peak.</li>
-  <li>GGUF export: <code>mlx_lm fuse --dequantize</code> (not <code>--de-quantize</code>; avoid
-    <code>fuse --export-gguf</code>, which truncates) → llama.cpp
-    <code>convert_hf_to_gguf.py --outtype f16</code> (~9&nbsp;s, valid 258&nbsp;MB for
-    SmolLM-135M).</li>
-  <li>Avoid Gemma e-series "elastic" models for adapters — they train but show no inference
-    effect (upstream bug). Dense bases only.</li>
+    --iters 2000 --batch-size 2 --num-layers 8 --learning-rate 1e-4</code> on the 471-pair
+    Amber dataset → 62.8&nbsp;s wall, ~33 it/s, 0.42&nbsp;GB peak (a 300-iteration run takes
+    ~11&nbsp;s).</li>
+  <li>GGUF export: <code>mlx_lm fuse --dequantize</code> (not <code>--de-quantize</code>; with
+    mlx-lm 0.31.3 in our run, <code>fuse --export-gguf</code> produced a truncated file — use
+    the two-step path) → llama.cpp <code>convert_hf_to_gguf.py --outtype f16</code> (~9&nbsp;s,
+    valid 258&nbsp;MB for SmolLM-135M).</li>
+  <li>In our July 2026 runs (mlx-lm 0.31.3), LoRA adapters on Gemma e-series "elastic"
+    checkpoints trained but showed no visible inference effect; we did not isolate the cause,
+    so we stick to dense bases. A local observation, not an upstream verdict.</li>
 </ul>
 </div>
 
@@ -308,11 +313,21 @@ hash into 262 train / 74 eval units, yielding 471 training pairs (each fact trai
 phrasings plus one multiple-choice phrasing). Two 50-item eval sets, each 30 multiple-choice +
 20 exact-recall, all scored at temperature 0 with the identical harness on both sides:</p>
 <ul>
-  <li><strong>memorization</strong> — held-out <em>phrasings</em> of facts that ARE in the
-    training data. This measures fact injection.</li>
-  <li><strong>heldout_sources</strong> — facts from the 74 never-trained eval units. This is the
-    overclaiming control: a memorization-only pack should <em>not</em> improve here.</li>
+  <li><strong>memorization</strong> — questions about facts that ARE in the training data, asked
+    through question templates that never appear in training. The underlying fact sentence is
+    shared with training <em>by design</em>: this is a trained-fact probe measuring fact
+    injection, <em>not</em> a source-held-out eval.</li>
+  <li><strong>heldout_sources</strong> — facts from the 74 eval-split units, which contributed
+    zero training examples (exact-duplicate sentences are deduped into train; semantic
+    restatements elsewhere in the docs cannot be fully excluded). This is the overclaiming
+    control: a memorization-only pack should <em>not</em> improve here.</li>
 </ul>
+<p class="fine">This run predates <code>packsmith</code> and used a deliberately simple scorer,
+stated exactly: MC = first standalone A–D letter in the completion, no retry (the packsmith
+harness specifies JSON parsed to a typed enum with one bounded retry); recall = normalized
+<em>substring</em> match of the gold term (packsmith specifies exact match or answer-key regex).
+Applied identically to base and adapter — all deviations are enumerated in
+<a href="https://github.com/AgentC-Consulting/knowledge-packs/blob/main/live-run/RESULTS.md">RESULTS.md</a>.</p>
 <p>Training: 2000 iterations, batch 2, 8 layers, lr 1e-4 → <strong>62.77&nbsp;s wall</strong>,
 ~33.5 it/s, 0.42&nbsp;GB peak, val loss 4.939 → 0.530. Results, counts before percentages:</p>
 <div class="tablewrap">
@@ -320,40 +335,48 @@ phrasings plus one multiple-choice phrasing). Two 50-item eval sets, each 30 mul
   <tr><th>Eval set</th><th class="wrap">Metric</th><th>Base</th><th>Adapter (2000 it)</th></tr>
   <tr><td rowspan="4"><strong>memorization</strong></td><td>overall</td><td>3/50 (6%)</td><td class="good">17/50 (34%)</td></tr>
   <tr><td>MC (30)</td><td>2/30</td><td>6/30</td></tr>
-  <tr><td>exact recall (20)</td><td>1/20</td><td class="good">11/20</td></tr>
-  <tr><td>invalid MC rate</td><td>10/50</td><td>2/50</td></tr>
+  <tr><td>recall, normalized substring (20)</td><td>1/20</td><td class="good">11/20</td></tr>
+  <tr><td>invalid MC rate</td><td>10/30</td><td>2/30</td></tr>
   <tr><td rowspan="4"><strong>heldout_sources</strong> (control)</td><td>overall</td><td>9/50 (18%)</td><td>7/50 (14%)</td></tr>
   <tr><td>MC (30)</td><td>7/30</td><td>7/30</td></tr>
-  <tr><td>exact recall (20)</td><td>2/20</td><td>0/20</td></tr>
-  <tr><td>invalid MC rate</td><td>6/50</td><td>0/50</td></tr>
+  <tr><td>recall, normalized substring (20)</td><td>2/20</td><td>0/20</td></tr>
+  <tr><td>invalid MC rate</td><td>6/30</td><td>0/30</td></tr>
 </table>
 </div>
 <div class="stat-row">
-  <div class="stat"><div class="n good">1/20 → 11/20</div><div class="l">exact recall of trained facts, held-out phrasings, temp 0 — the headline signal</div></div>
-  <div class="stat"><div class="n">9/50 → 7/50</div><div class="l">never-trained control set: flat, as an honest memorization pack predicts</div></div>
+  <div class="stat"><div class="n good">1/20 → 11/20</div><div class="l">recall of trained facts (normalized substring, temp 0) under held-out question templates — the headline signal of these lab notes</div></div>
+  <div class="stat"><div class="n">9/50 → 7/50</div><div class="l">held-out-source control set (its units contributed zero training examples): no measurable gain</div></div>
   <div class="stat"><div class="n">62.77 s</div><div class="l">wall-clock to train the adapter (M1 Max, 0.42 GB peak)</div></div>
 </div>
 <p><strong>The honest read:</strong> fact injection is real and measured — and the control set
-behaved exactly as a memorization-only pack predicts: no improvement on never-trained source
-units. The adapter learned the facts it was trained on, <em>not</em> "the Amber framework."
-That distinction is the entire point of shipping two eval sets.</p>
+showed no measurable gain on source units that contributed zero training examples, which is consistent with the adapter
+learning the facts it was trained on rather than "the Amber framework." (A single 50-item
+synthetic control bounds that claim; it cannot prove the absence of subtler transfer.) That
+distinction is the entire point of shipping two eval sets.</p>
 
 <h3 id="ablations">The ablations, including the one that broke</h3>
 <ul>
+  <li><strong>The learning-rate contrast</strong> (the silent failure of section 2, measured on
+    this dataset at matched budget): lr 1e-5 for the same 2000 iterations — val loss
+    4.94 → 1.96, recall 2/20. At 300 iterations (~1 epoch) <em>neither</em> lr shows much
+    (1/20 and 2/20): on this dataset, injection needed both the higher lr and more epochs, and
+    no loss curve predicted any of it. Reports checked in.</li>
   <li><strong>4000 iterations</strong> (123.2&nbsp;s): memorization 18/50, control 5/50, val loss
     ticked up 0.530 → 0.546. Diminishing returns; 2000 kept as primary.</li>
-  <li><strong>Cloze-only training data</strong> (the first attempt): exact recall improved
-    1/20 → 7/20, but multiple-choice <span class="bad">collapsed 8/30 → 1/30</span> with 25/50
-    invalid responses — the adapter answered every MC question with a term instead of a letter.
-    Fine-tuning had damaged format compliance while injecting facts, and no loss curve showed it.
-    Fixed by adding MC-format pairs to the training data. If you take one thing from this page:
-    <em>this failure is invisible to every "eyeball the inference" tutorial.</em></li>
+  <li><strong>Cloze-only training data</strong> (the first attempt, run against an earlier
+    generator revision and its own eval set — hence the different base MC of 8/30; numbers
+    transcribed from the run log): recall improved 1/20 → 7/20, but multiple-choice
+    <span class="bad">collapsed 8/30 → 1/30</span> with 25/30 invalid responses — the adapter
+    answered every MC question with a term instead of a letter. Fine-tuning had damaged format
+    compliance while injecting facts, and no loss curve showed it. Fixed by adding MC-format
+    pairs to the training data. If you take one thing from this page: <em>this failure is
+    invisible to every "eyeball the inference" tutorial.</em></li>
 </ul>
 
 <h3 id="caveats">Caveats — published alongside the numbers, always</h3>
 <ol class="fine">
   <li>135M-parameter 4-bit model: floor-level capability; MC even after training (6/30) is at or
-    below the 25% guessing chance — only the exact-recall probes show clear signal. The headline
+    below the 25% guessing chance — only the recall probes show clear signal. The headline
     is the recall delta, not MC.</li>
   <li>50-item eval sets: no confidence intervals at this n; counts are reported, percentages are
     decoration. Our own spec requires 100–200 MC items plus 30–50 hand-reviewed questions for any
@@ -361,14 +384,17 @@ That distinction is the entire point of shipping two eval sets.</p>
     so treat these as lab notes and run the harness yourself.</li>
   <li>Deterministic template generation: tests memorization and lookup-like recall only — no
     conceptual synthesis, no troubleshooting judgment.</li>
-  <li>The memorization set shares facts with training by design (that is what it measures); only
-    phrasings are held out. The heldout_sources set is the guard against overclaiming.</li>
+  <li>The memorization set shares facts (and the underlying fact sentences) with training by
+    design — that is what a fact-injection probe measures; only the question templates are held
+    out. It must never be read as a source-held-out eval. The heldout_sources set is the guard
+    against overclaiming.</li>
   <li>Base-vs-adapter differences on the control set (recall 2/20 → 0/20) are single-item-scale
     noise.</li>
   <li>The Amber framework is MIT-licensed; its docs repository has no explicit LICENSE file, so
     sources are condensed with attribution recorded in the pack manifest.</li>
-  <li>The run's MC parser accepts the first standalone A–D letter anywhere in the completion —
-    generous to both models equally, stated for reproducibility.</li>
+  <li>The run's MC parser accepts the first standalone A–D letter anywhere in the completion,
+    and recall is normalized-substring scored — both more permissive than the packsmith harness
+    spec. Generous to both models equally, stated for reproducibility.</li>
 </ol>
 <p>Reproduction commands, artifact sha256 hashes (training data, both eval sets, the adapter),
 and the full per-item reports are in
@@ -410,10 +436,10 @@ compiled, typed language — on top of
 <a href="https://github.com/crimson-knight/llamero">Llamero</a>, the Crystal LLM library. That
 buys three things the Python incumbents don't have:</p>
 <ul>
-  <li><strong>Typed validation as a language feature.</strong> Generated records and eval answers
-    parse into real Crystal classes and enums; an out-of-set answer raises with the raw text
-    preserved. The schema contract is enforced by the compiler's type system, not by a
-    best-effort post-hoc filter.</li>
+  <li><strong>Typed validation, not best-effort filtering.</strong> Generated records and eval
+    answers parse into real Crystal classes and enums at runtime — the types are declared once,
+    checked by the compiler, and enforced at parse time; an out-of-set answer raises with the
+    raw text preserved instead of slipping through as a string.</li>
   <li><strong>One structured-output interface</strong> across native MLX sessions and API
     clients (OpenAI-compatible, Anthropic, Groq, OpenRouter), so the same generation code runs
     fully local or against an API.</li>
@@ -431,7 +457,7 @@ installable, signed knowledge packs</strong>: buy the "Amber framework" pack or 
 "internal-API" pack, each shipping its eval set so every claim is checkable on your machine
 before you trust it. The manifest's <code>signatures[]</code> field and strict format versioning
 are already shaped for that future. Image-generation LoRA marketplaces prove people pay for
-portable model deltas; nobody has built the text-model knowledge equivalent with measurement
+portable model deltas; we have not found a text-model knowledge equivalent with measurement
 built in. We think measurement <em>is</em> the product.</p>
 
 <h2 id="faq">9. FAQ</h2>
@@ -444,9 +470,11 @@ it by LoRA-fine-tuning a small local model; you prove it worked by running the s
 before and after. <a href="#concept">Details above.</a></p>
 
 <h3 id="faq-lora-learn">Did my LoRA actually learn anything?</h3>
-<p>You cannot tell from the loss curve — we measured a run where loss fell 4.25 → 1.42 and zero
-facts went in, and another where fine-tuning injected facts while quietly destroying the model's
-ability to answer multiple-choice questions in the right format. The only reliable check is a
+<p>You cannot tell from the loss curve — we measured a matched pair of runs (same data, same
+2000 iterations) where the default lr walked validation loss from 4.94 to 1.96 while recall of
+trained facts barely moved (2/20 vs base 1/20), and another run where fine-tuning injected facts
+while quietly destroying the model's ability to answer multiple-choice questions in the right
+format. The only reliable check is a
 held-out before/after eval with the identical harness on both sides, plus an invalid-response
 rate so format damage shows up. <a href="#silent-failure">The silent-failure story</a> and
 <a href="#ablations">the format-collapse ablation</a> are both on this page with numbers.</p>
@@ -455,21 +483,22 @@ rate so format damage shows up. <a href="#silent-failure">The silent-failure sto
 <p>Split your sources into train/eval units <em>before</em> generating any data; generate
 held-out questions only from eval units; run the identical questions, prompts and scoring
 against base and adapter; report per-item results with counts before percentages. And add a
-never-trained <strong>control set</strong> — if accuracy rises on material the adapter never
-saw, your eval is measuring pattern-matching, not knowledge.
+<strong>control set</strong> drawn from source units excluded from training-data
+generation — if accuracy rises there, your eval is measuring pattern-matching, not knowledge.
 <a href="#methodology">Methodology</a>, <a href="#measured">worked example with real numbers</a>.</p>
 
 <h3 id="faq-mac">Can I fine-tune a small model on internal docs on a Mac, without the cloud?</h3>
-<p>Yes — measured on one M1 Max (32&nbsp;GB): 300 LoRA iterations on
-SmolLM-135M-Instruct-4bit took 11.3&nbsp;s at ~0.22&nbsp;GB peak; the 2000-iteration run behind
-the numbers above took 62.77&nbsp;s at 0.42&nbsp;GB. Your documents never leave the machine, and
-the deterministic generation mode needs no API key. <a href="#walkthrough">Walkthrough.</a></p>
+<p>Yes — measured on one M1 Max (32&nbsp;GB): the 2000-iteration LoRA run behind the numbers
+above took 62.77&nbsp;s at 0.42&nbsp;GB peak (~33 it/s; a 300-iteration run takes ~11&nbsp;s).
+Your documents never leave the machine, and the deterministic generation mode needs no API key.
+<a href="#walkthrough">Walkthrough.</a></p>
 
 <h3 id="faq-teach">How do I teach a Llama (or any small model) my documentation?</h3>
 <p>Chunk docs into heading-scoped units; split before generating; train each fact in several
 phrasings <em>including a multiple-choice phrasing</em> (cloze-only training measurably broke
-format compliance in our run); use a learning rate that actually injects facts (1e-4 worked
-where the 1e-5 default silently didn't, on our setup); verify with before/after eval plus a
+format compliance in our run); use a learning rate and iteration budget that actually inject
+facts (on our setup, lr 1e-4 at 2000 iterations worked where the 1e-5 default silently didn't);
+verify with before/after eval plus a
 control set. Expect measurable recall of trained facts — not framework expertise. That
 expectation-setting is <a href="#methodology">the fine print</a>, published verbatim.</p>
 
@@ -488,16 +517,17 @@ sessions and API clients behind a single structured-output interface, plus the d
 MockBridge that keeps CI green with no models. <a href="#crystal">More above.</a></p>
 
 <h3 id="faq-sell">Can you sell a fine-tuned knowledge adapter?</h3>
-<p>Not on any existing marketplace — text-model knowledge adapters with built-in measurement
-don't have one yet, though image-LoRA marketplaces prove the monetization pattern. The pack
+<p>We haven't found an existing marketplace for them — image-LoRA marketplaces prove the
+monetization pattern, but we know of no text-model equivalent with measurement built in. The pack
 format is deliberately marketplace-shaped (signatures, strict versioning, eval sets that travel
 with the pack), and building toward that is <a href="#marketplace">our stated, explicitly
 aspirational direction</a>.</p>
 
 <footer>
-<p>Everything on this page is either measured on the machine described (with per-item reports
-checked in under <a href="https://github.com/AgentC-Consulting/knowledge-packs/tree/main/live-run"><code>live-run/</code></a>)
-or framed as run-it-yourself. MIT licensed.</p>
+<p>Everything on this page is either measured on the machine described (per-item reports for
+the headline and learning-rate runs are checked in under
+<a href="https://github.com/AgentC-Consulting/knowledge-packs/tree/main/live-run"><code>live-run/</code></a>;
+the one un-retained ablation report is labeled as such) or framed as run-it-yourself. MIT licensed.</p>
 <p>Built by the team at <a href="https://agentc.consulting?ref=kp-pages">AgentC Consulting</a> —
 we help teams ship local-first AI they can actually trust.</p>
 </footer>

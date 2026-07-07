@@ -27,12 +27,12 @@
     ]
   },
   "sources": {
-    "license": "MIT",
+    "license": "derived: framework MIT; docs repo has no explicit LICENSE file — units are condensed/rewritten with attribution",
     "attribution": [
       {
         "name": "Amber Framework documentation",
-        "url": "https://github.com/amberframework/amber-docs",
-        "license": "MIT"
+        "url": "https://github.com/amberframework/docs",
+        "license": "unspecified (no LICENSE file in repository as of commit 3648105; the Amber framework itself is MIT)"
       },
       {
         "name": "Amber Framework",

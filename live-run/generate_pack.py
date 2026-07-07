@@ -16,8 +16,11 @@ being built in parallel supersedes it. Outputs:
 import hashlib, json, os, random, re, sys
 from pathlib import Path
 
-DOCS_ROOT = Path("/Users/crimsonknight/open_source_coding_projects/amber_docs")
-OUT = Path("/Users/crimsonknight/agentc_coding_projects/knowledge_pack_lab/live_run")
+# amberframework/docs clone @ 3648105 (see RESULTS.md); override with KP_DOCS_ROOT
+DOCS_ROOT = Path(os.environ.get("KP_DOCS_ROOT",
+                                "/Users/crimsonknight/open_source_coding_projects/amber_docs"))
+# output root defaults to this script's directory; override with KP_OUT
+OUT = Path(os.environ.get("KP_OUT", Path(__file__).resolve().parent))
 SALT = "kp-amber-v1"
 TRAIN_PCT = 80          # unit-hash split: <80 train, else eval
 SEED = 20260707

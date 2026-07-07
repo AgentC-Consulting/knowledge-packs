@@ -10,14 +10,15 @@ Scoring per SPEC.md §6, strict-parse variant (no structured decoding on a 135M 
 Usage: run_eval.py <label> [adapter_path]
 Writes reports/<label>.eval.json with per-item records (published, not just aggregates).
 """
-import json, re, sys, time
+import json, os, re, sys, time
 from pathlib import Path
 
 from mlx_lm import load, generate
 from mlx_lm.sample_utils import make_sampler
 
 MODEL = "mlx-community/SmolLM-135M-Instruct-4bit"
-OUT = Path("/Users/crimsonknight/agentc_coding_projects/knowledge_pack_lab/live_run")
+# eval-set/report root defaults to this script's directory; override with KP_OUT
+OUT = Path(os.environ.get("KP_OUT", Path(__file__).resolve().parent))
 EVAL_SETS = {
     "memorization": OUT / "pack/eval/memorization.jsonl",
     "heldout_sources": OUT / "pack/eval/heldout_sources.jsonl",

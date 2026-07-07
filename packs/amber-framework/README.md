@@ -11,7 +11,7 @@ contamination-guarded held-out eval set.
 
 ```text
 pack.manifest.json          format, provenance, split recipe, file hashes
-sources/curated/*.md        curated source material (condensed from the Amber docs, MIT)
+sources/curated/*.md        curated source material (condensed/rewritten from the Amber docs)
 sources/source_index.jsonl  every source unit with raw + normalized sha256
 generated/                  training JSONL (canonical records + mlx/alpaca/sharegpt views)
 eval/                       held-out questions + answer key (never seen by training)
@@ -43,9 +43,12 @@ models or API keys.
 
 ## Sources & license
 
-Curated and condensed from the Amber Framework documentation
-([amberframework/amber-docs](https://github.com/amberframework/amber-docs), MIT) —
-attribution recorded in `pack.manifest.json` under `sources.attribution`. Pack contents MIT.
+Curated, condensed and rewritten from the Amber Framework documentation
+([amberframework/docs](https://github.com/amberframework/docs)) — attribution recorded in
+`pack.manifest.json` under `sources.attribution`. The Amber framework itself is MIT; its docs
+repository carries no explicit LICENSE file, which is why this pack ships rewritten source
+units rather than verbatim copies. Pack contents (the rewritten units, generated data, eval
+sets) are MIT.
 
 ---
 
