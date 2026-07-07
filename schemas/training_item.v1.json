@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AgentC-Consulting/knowledge-packs/schemas/training_item.v1.json",
+  "title": "Knowledge Pack Training Item v1",
+  "description": "One training example in generated/train.jsonl or generated/valid.jsonl. The canonical JSONL is the artifact of record; every record cites the source units it was generated from.",
+  "type": "object",
+  "required": ["instruction", "input", "output", "source_unit_ids", "question_type", "difficulty"],
+  "additionalProperties": false,
+  "properties": {
+    "instruction": {
+      "type": "string",
+      "minLength": 1
+    },
+    "input": {
+      "type": "string",
+      "description": "Optional context block; empty string when unused (alpaca convention)."
+    },
+    "output": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_unit_ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^u_[0-9a-f]{16}$"
+      },
+      "description": "Provenance: source units this example was generated from. Train/valid items may cite only train/valid units — enforced by the contamination guard."
+    },
+    "question_type": {
+      "type": "string",
+      "enum": ["api_usage", "concept", "troubleshooting", "comparison", "recall"]
+    },
+    "difficulty": {
+      "type": "string",
+      "enum": ["basic", "intermediate", "advanced"]
+    }
+  }
+}

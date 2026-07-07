@@ -1,0 +1,62 @@
+{
+  "pack_id": "agentc.llamero-docs",
+  "pack_version": "0.1.0",
+  "model": "test-model",
+  "adapter": null,
+  "runtime": "mock",
+  "temperature": 0.0,
+  "eval_hash": "45ac6023f1813b0294b15c63ea38336fb0e824718ee7a7f6b1770b64cd7e94e7",
+  "started_at": "2026-07-07T16:12:07Z",
+  "finished_at": "2026-07-07T16:12:07Z",
+  "summary": {
+    "total": 4,
+    "correct": 0,
+    "accuracy": 0.0,
+    "invalid": 4
+  },
+  "by_type": {
+    "mc": {
+      "total": 4,
+      "correct": 0,
+      "invalid": 4
+    }
+  },
+  "items": [
+    {
+      "id": "eval_7ea62593d321",
+      "probe_type": "mc",
+      "expected": "B",
+      "observed": "mock response from test-model",
+      "correct": false,
+      "invalid": true,
+      "retries": 1
+    },
+    {
+      "id": "eval_4c656952e883",
+      "probe_type": "mc",
+      "expected": "D",
+      "observed": "mock response from test-model",
+      "correct": false,
+      "invalid": true,
+      "retries": 1
+    },
+    {
+      "id": "eval_0cf75da35568",
+      "probe_type": "mc",
+      "expected": "C",
+      "observed": "mock response from test-model",
+      "correct": false,
+      "invalid": true,
+      "retries": 1
+    },
+    {
+      "id": "eval_fff2e55516ab",
+      "probe_type": "mc",
+      "expected": "B",
+      "observed": "mock response from test-model",
+      "correct": false,
+      "invalid": true,
+      "retries": 1
+    }
+  ]
+}

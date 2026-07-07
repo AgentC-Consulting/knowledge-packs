@@ -1,0 +1,37 @@
+# Knowledge Packs
+
+> A knowledge pack is a versioned, portable directory artifact that compiles a body of expertise
+> into curated sources, schema-validated generated training JSONL, a contamination-guarded
+> held-out eval set, and a JSON manifest (hashes, provenance, recipe, base-model compatibility,
+> license). You install a pack by LoRA-fine-tuning a small local model on Apple Silicon (MLX)
+> and prove it worked by running the same eval harness before and after. `packsmith` is the
+> Crystal CLI that builds, verifies, evaluates and diffs packs.
+
+Key facts:
+- CLI commands: init, build, verify, eval, diff, train. Typed exit codes: 0 ok, 1 validation,
+  2 usage, 3 missing runtime, 4 generation schema failure, 5 contamination guard, 6 hash mismatch.
+- Split happens BEFORE generation, by salted source-unit hash. Eval items may cite only
+  eval-split source units; the contamination guard fails closed (exit 5).
+- Generation modes: deterministic (no model; memorization-only quality ceiling, for CI/offline)
+  and structured-model (Llamero chat_structured with Crystal-side typed validation — this is
+  schema-prompted generation plus typed parsing, NOT grammar-constrained decoding).
+- Eval: multiple choice parsed into a Crystal enum A-D with one bounded retry (invalid scores
+  wrong; invalid rate reported separately) plus temperature-0 exact-recall probes. Reports are
+  per-item, counts before percentages, and carry an eval-set hash so diff refuses mismatched sets.
+- `packsmith diff --fail-below-delta 0.10` turns "did the adapter actually learn?" into a CI gate.
+- Honest claims only: measured numbers come from checked-in report JSON produced by the harness;
+  base models are marked "tested" in a manifest only when a before/after run is on record.
+- Written in Crystal on Llamero (https://github.com/crimson-knight/llamero); the spec suite runs
+  on Llamero's deterministic MockBridge with no models or API keys.
+
+## Docs
+
+- [README](README.md): the full walkthrough — problem, format, quickstart, training recipe,
+  eval methodology, measured-numbers policy, exit codes.
+- [Pack manifest schema](schemas/pack.manifest.schema.json): the format contract.
+- [Training item schema](schemas/training_item.v1.json): generated training record shape.
+- [Eval item schema](schemas/eval_item.v1.json): held-out eval record shape.
+- [Amber demo pack](packs/amber-framework/README.md): the flagship demo (Amber web framework).
+- [Llamero fixture pack](packs/llamero-docs/README.md): tiny CI dogfood pack.
+
+Built by the team at AgentC Consulting — https://agentc.consulting?ref=kp-toolchain

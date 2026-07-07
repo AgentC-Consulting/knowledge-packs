@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AgentC-Consulting/knowledge-packs/schemas/eval_item.v1.json",
+  "title": "Knowledge Pack Eval Item v1",
+  "description": "One held-out eval item. Stored complete in eval/answer_key.jsonl; eval/questions.jsonl carries the answer-free view (id, question, choices, probe_type) shown to the model.",
+  "type": "object",
+  "required": ["id", "question", "answer", "source_unit_ids", "probe_type"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1
+    },
+    "choices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Exactly 4 for probe_type mc; empty for recall probes."
+    },
+    "answer": {
+      "type": "string",
+      "minLength": 1,
+      "description": "For mc: the letter A|B|C|D. For exact_fact/free_recall: the expected value, scored by normalized exact match (or answer_regex in the key)."
+    },
+    "rationale": {
+      "type": "string"
+    },
+    "source_unit_ids": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "pattern": "^u_[0-9a-f]{16}$"
+      },
+      "description": "Eval items may cite ONLY eval-split source units — enforced fail-closed by the contamination guard."
+    },
+    "answer_quote": {
+      "type": "string",
+      "description": "The source sentence that proves the answer. Structured generation rejects items whose quote does not appear in the cited unit."
+    },
+    "probe_type": {
+      "type": "string",
+      "enum": ["mc", "free_recall", "exact_fact"]
+    },
+    "answer_regex": {
+      "type": "string",
+      "description": "Optional scoring regex for recall probes (answer_key.jsonl only)."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "probe_type": {
+            "const": "mc"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "choices": {
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "answer": {
+            "enum": ["A", "B", "C", "D"]
+          }
+        }
+      }
+    }
+  ]
+}

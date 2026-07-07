@@ -1,0 +1,9 @@
+/bin/
+/lib/
+/.shards/
+*.dwarf
+.venv-mlx/
+packs/*/artifacts/
+packs/*/reports/smoke.eval.json
+packs/*/reports/ci-mock.eval.json
+.DS_Store

@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Crystal
+        uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: latest
+
+      - name: Install dependencies
+        run: shards install
+
+      - name: Build packsmith
+        run: mkdir -p bin && crystal build src/packsmith.cr -o bin/packsmith
+
+      - name: Run specs (pure logic + Llamero MockBridge — no models, no keys)
+        run: crystal spec --order random
+
+      - name: Rebuild the CI fixture pack (deterministic mode)
+        run: ./bin/packsmith build packs/llamero-docs
+
+      - name: Verify both packs (hashes, schemas, contamination guard)
+        run: |
+          ./bin/packsmith verify packs/llamero-docs
+          ./bin/packsmith verify packs/amber-framework
+
+      - name: Exercise the eval harness on the mock runtime
+        run: |
+          ./bin/packsmith eval packs/llamero-docs --model test-model --runtime mock \
+            --out reports/ci-mock.eval.json
+          # same report diffed against itself: delta 0 must PASS without a threshold
+          ./bin/packsmith diff \
+            packs/llamero-docs/reports/ci-mock.eval.json \
+            packs/llamero-docs/reports/ci-mock.eval.json \
+            --out /tmp/ci-diff.json
+
+      - name: Typed exit codes fire (negative tests)
+        run: |
+          # drifted file -> exit 6 (hash/provenance mismatch)
+          cp -r packs/llamero-docs /tmp/drifted-pack
+          printf '\n' >> /tmp/drifted-pack/generated/train.jsonl
+          set +e
+          ./bin/packsmith verify /tmp/drifted-pack; code=$?
+          set -e
+          [ "$code" -eq 6 ] || { echo "expected exit 6, got $code"; exit 1; }
+
+          # bad usage -> exit 2
+          set +e
+          ./bin/packsmith build; code=$?
+          set -e
+          [ "$code" -eq 2 ] || { echo "expected exit 2, got $code"; exit 1; }
+          # (the contamination-guard exit-5 path is covered by crystal spec)

@@ -1,0 +1,130 @@
+{
+  "format": "knowledge-pack",
+  "format_version": "1.0.0",
+  "pack": {
+    "id": "agentc.llamero-docs",
+    "name": "Llamero Docs Knowledge Pack",
+    "version": "0.1.0",
+    "description": "Tiny dogfood fixture pack over the Llamero Crystal library's own API docs. Exercises the toolchain in CI; the public demo narrative is the Amber pack.",
+    "category": "software-docs"
+  },
+  "compatibility": {
+    "base_models": [
+      {
+        "id": "mlx-community/SmolLM-135M-Instruct-4bit",
+        "role": "target",
+        "adapter_format": "mlx-lora",
+        "prompt_template": "chatml",
+        "min_context_tokens": 2048
+      }
+    ]
+  },
+  "sources": {
+    "license": "MIT",
+    "attribution": [
+      {
+        "name": "Llamero",
+        "url": "https://github.com/crimson-knight/llamero",
+        "license": "MIT"
+      }
+    ],
+    "index": "sources/source_index.jsonl",
+    "hash_algorithm": "sha256"
+  },
+  "splits": {
+    "strategy": "source-unit-hash",
+    "salt": "agentc.llamero-docs-0.1.0",
+    "train_ratio": 0.7,
+    "valid_ratio": 0.1,
+    "eval_ratio": 0.2,
+    "contamination_policy": "eval_source_units_excluded_from_train_generation"
+  },
+  "generation": {
+    "recipe_id": "agentc.default_docs_qa.v1",
+    "tool": "packsmith",
+    "tool_version": "0.1.0",
+    "mode": "deterministic",
+    "generator_model": null,
+    "temperature": 0.0,
+    "seed": 1234,
+    "schemas": {
+      "training_item": "schemas/training_item.v1.json",
+      "eval_item": "schemas/eval_item.v1.json"
+    }
+  },
+  "files": [
+    {
+      "path": "sources/source_index.jsonl",
+      "sha256": "0316bd4846257a48f0f8e8109489f7cd4fb93beba048e548026403038e67dae7",
+      "bytes": 2573,
+      "records": 8
+    },
+    {
+      "path": "generated/train.jsonl",
+      "sha256": "82f5b148b8d7c54f3442a13b2a43ba1d11cf8807a292faed5868df35863435d1",
+      "bytes": 4678,
+      "records": 10
+    },
+    {
+      "path": "generated/valid.jsonl",
+      "sha256": "8778c4eef0c59ca3362b48e8bd3ba9ebbd14df1c00845969d7fae51726f5fdbe",
+      "bytes": 2987,
+      "records": 6
+    },
+    {
+      "path": "generated/generation_log.jsonl",
+      "sha256": "0eb7b368bd001b87a98a1c5f094ba8aebebf1755ee1d5996febc91a6a44d7898",
+      "bytes": 2636,
+      "records": 20
+    },
+    {
+      "path": "generated/formats/mlx/train.jsonl",
+      "sha256": "13144ea7cdbae69e37ff4e7a6d0de0c5333ce543254a7b46f45c2e1fef31b4c6",
+      "bytes": 5283,
+      "records": 10
+    },
+    {
+      "path": "generated/formats/mlx/valid.jsonl",
+      "sha256": "42620f9a999f8c6f30579e3d20edcb3949a6cada9e2cd4782afef5631fc6da50",
+      "bytes": 3337,
+      "records": 6
+    },
+    {
+      "path": "generated/formats/alpaca/train.jsonl",
+      "sha256": "5ff918636c3bb15cc6489af838fa24b20f104ebf73855f4cf6154db2a1afc3a2",
+      "bytes": 3793,
+      "records": 10
+    },
+    {
+      "path": "generated/formats/alpaca/valid.jsonl",
+      "sha256": "c365ab90869a694f47f8d2ccba33c545815d905512e30bcfff0c291c10c78476",
+      "bytes": 2443,
+      "records": 6
+    },
+    {
+      "path": "generated/formats/sharegpt/train.jsonl",
+      "sha256": "11b9315212207578d4a129088df9fd99ef20bd7696f014a5dea4abe939c5e7eb",
+      "bytes": 4113,
+      "records": 10
+    },
+    {
+      "path": "generated/formats/sharegpt/valid.jsonl",
+      "sha256": "14c3d4f3371e06418cb2360d93ee015802ac56510811af8144edd10db1629ea1",
+      "bytes": 2635,
+      "records": 6
+    },
+    {
+      "path": "eval/questions.jsonl",
+      "sha256": "ddcdbf4eb7e4690c945ae1783e7c70ad24f38ded2eae1067121c8e64b8cfcd08",
+      "bytes": 1443,
+      "records": 4
+    },
+    {
+      "path": "eval/answer_key.jsonl",
+      "sha256": "f543440c83005523522205518e2c743289f24a417b84f8f5ebf91af66d60d93a",
+      "bytes": 1170,
+      "records": 4
+    }
+  ],
+  "signatures": []
+}

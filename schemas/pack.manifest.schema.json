@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AgentC-Consulting/knowledge-packs/schemas/pack.manifest.schema.json",
+  "title": "Knowledge Pack Manifest",
+  "description": "pack.manifest.json — the canonical description of a knowledge pack (format 1.0.0). JSON, not YAML: the manifest participates in hashing and, eventually, signing.",
+  "type": "object",
+  "required": ["format", "format_version", "pack", "compatibility", "sources", "splits", "generation", "files", "signatures"],
+  "properties": {
+    "format": {
+      "const": "knowledge-pack"
+    },
+    "format_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "pack": {
+      "type": "object",
+      "required": ["id", "name", "version", "description", "category"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+",
+          "description": "Bumps on any source/recipe/eval/license change. Trained adapters do NOT bump it — an adapter is a downstream artifact keyed to (pack id+version, base model, recipe hash, training config hash)."
+        },
+        "description": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string"
+        }
+      }
+    },
+    "compatibility": {
+      "type": "object",
+      "required": ["base_models"],
+      "properties": {
+        "base_models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "role", "adapter_format", "prompt_template"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "role": {
+                "enum": ["tested", "target"],
+                "description": "tested = a before/after eval run is on record for this base; target = expected to work, not yet measured."
+              },
+              "adapter_format": {
+                "type": "string"
+              },
+              "prompt_template": {
+                "type": "string"
+              },
+              "min_context_tokens": {
+                "type": ["integer", "null"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "required": ["license", "attribution", "index", "hash_algorithm"],
+      "properties": {
+        "license": {
+          "type": "string"
+        },
+        "attribution": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "url", "license"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "license": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "index": {
+          "type": "string"
+        },
+        "hash_algorithm": {
+          "const": "sha256"
+        }
+      }
+    },
+    "splits": {
+      "type": "object",
+      "required": ["strategy", "salt", "train_ratio", "valid_ratio", "eval_ratio", "contamination_policy"],
+      "properties": {
+        "strategy": {
+          "const": "source-unit-hash"
+        },
+        "salt": {
+          "type": "string"
+        },
+        "train_ratio": {
+          "type": "number"
+        },
+        "valid_ratio": {
+          "type": "number"
+        },
+        "eval_ratio": {
+          "type": "number"
+        },
+        "contamination_policy": {
+          "type": "string"
+        }
+      }
+    },
+    "generation": {
+      "type": "object",
+      "required": ["recipe_id", "tool", "tool_version", "mode", "temperature", "seed", "schemas"],
+      "properties": {
+        "recipe_id": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "tool_version": {
+          "type": "string"
+        },
+        "mode": {
+          "enum": ["deterministic", "structured-model"]
+        },
+        "generator_model": {
+          "type": ["string", "null"]
+        },
+        "temperature": {
+          "type": "number"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "schemas": {
+          "type": "object",
+          "required": ["training_item", "eval_item"],
+          "properties": {
+            "training_item": {
+              "type": "string"
+            },
+            "eval_item": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "bytes"],
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "bytes": {
+            "type": "integer"
+          },
+          "records": {
+            "type": ["integer", "null"]
+          }
+        }
+      }
+    },
+    "signatures": {
+      "type": "array",
+      "description": "Empty today; marketplace-forward. Future: detached signatures over the canonical manifest."
+    }
+  }
+}

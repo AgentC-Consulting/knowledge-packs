@@ -1,0 +1,142 @@
+{
+  "format": "knowledge-pack",
+  "format_version": "1.0.0",
+  "pack": {
+    "id": "agentc.amber-framework",
+    "name": "Amber Framework Knowledge Pack",
+    "version": "0.1.0",
+    "description": "Teach a local model the Amber web framework: curated docs, generated training JSONL, and a contamination-guarded held-out eval set.",
+    "category": "software-docs"
+  },
+  "compatibility": {
+    "base_models": [
+      {
+        "id": "mlx-community/SmolLM-135M-Instruct-4bit",
+        "role": "target",
+        "adapter_format": "mlx-lora",
+        "prompt_template": "chatml",
+        "min_context_tokens": 2048
+      },
+      {
+        "id": "mlx-community/Qwen3-0.6B-4bit",
+        "role": "target",
+        "adapter_format": "mlx-lora",
+        "prompt_template": "chatml",
+        "min_context_tokens": 2048
+      }
+    ]
+  },
+  "sources": {
+    "license": "MIT",
+    "attribution": [
+      {
+        "name": "Amber Framework documentation",
+        "url": "https://github.com/amberframework/amber-docs",
+        "license": "MIT"
+      },
+      {
+        "name": "Amber Framework",
+        "url": "https://github.com/amberframework/amber",
+        "license": "MIT"
+      }
+    ],
+    "index": "sources/source_index.jsonl",
+    "hash_algorithm": "sha256"
+  },
+  "splits": {
+    "strategy": "source-unit-hash",
+    "salt": "agentc.amber-framework-0.1.0",
+    "train_ratio": 0.8,
+    "valid_ratio": 0.1,
+    "eval_ratio": 0.1,
+    "contamination_policy": "eval_source_units_excluded_from_train_generation"
+  },
+  "generation": {
+    "recipe_id": "agentc.default_docs_qa.v1",
+    "tool": "packsmith",
+    "tool_version": "0.1.0",
+    "mode": "deterministic",
+    "generator_model": null,
+    "temperature": 0.0,
+    "seed": 1234,
+    "schemas": {
+      "training_item": "schemas/training_item.v1.json",
+      "eval_item": "schemas/eval_item.v1.json"
+    }
+  },
+  "files": [
+    {
+      "path": "sources/source_index.jsonl",
+      "sha256": "674a19ed0f0d960e18a1892f4b7eaa3977686a86e2cde81c6619cabed33feb8a",
+      "bytes": 8494,
+      "records": 28
+    },
+    {
+      "path": "generated/train.jsonl",
+      "sha256": "b73d277cfb1f8df829704dc0178142b8623e8d68bd5bff52ec6d3bd2cc36618a",
+      "bytes": 27509,
+      "records": 59
+    },
+    {
+      "path": "generated/valid.jsonl",
+      "sha256": "2f4d364ca3d5b534f2d393dbb9d628a676a165a71aa928be8f067e24ff1b7c61",
+      "bytes": 2949,
+      "records": 7
+    },
+    {
+      "path": "generated/generation_log.jsonl",
+      "sha256": "31c2da86ae188586e55fc30ab5ca4ccbc8d0565e94213afd2582e0addb12cbb2",
+      "bytes": 8986,
+      "records": 70
+    },
+    {
+      "path": "generated/formats/mlx/train.jsonl",
+      "sha256": "f0f09518908dfbb0f464144eca71a7b3f1ba7293b0262cfa12896f30ecdf1339",
+      "bytes": 31030,
+      "records": 59
+    },
+    {
+      "path": "generated/formats/mlx/valid.jsonl",
+      "sha256": "f2bae9b8c2a0b4cf63c585138b388722ebe01213f2fb1134c8e17861c5af44c5",
+      "bytes": 3370,
+      "records": 7
+    },
+    {
+      "path": "generated/formats/alpaca/train.jsonl",
+      "sha256": "ff12d3130e0bfe202d87775224823b755ea60ccfae9b98522de3f20c39c1d988",
+      "bytes": 22239,
+      "records": 59
+    },
+    {
+      "path": "generated/formats/alpaca/valid.jsonl",
+      "sha256": "b2557002d0ba5d4efd419050c199b9ac8c6415ab378d048bd2430037d8a3d3a5",
+      "bytes": 2327,
+      "records": 7
+    },
+    {
+      "path": "generated/formats/sharegpt/train.jsonl",
+      "sha256": "c43e2afe2fa6a9aaca13ab97e2d490517f80610d11a3429e334295c9fd698492",
+      "bytes": 24127,
+      "records": 59
+    },
+    {
+      "path": "generated/formats/sharegpt/valid.jsonl",
+      "sha256": "2def0dd81f10cf145bfb3a441144043b4f462bff2925450337763f728cf4a8d2",
+      "bytes": 2551,
+      "records": 7
+    },
+    {
+      "path": "eval/questions.jsonl",
+      "sha256": "528681c84a2d3e883ac92ae79faa84189a14687a6e6f0d24570b48c4fdad8037",
+      "bytes": 1592,
+      "records": 4
+    },
+    {
+      "path": "eval/answer_key.jsonl",
+      "sha256": "2c532cbe1fd34e8be36dbd6bb281c6655052c29eac8ed6f7c21603922da97b59",
+      "bytes": 1164,
+      "records": 4
+    }
+  ],
+  "signatures": []
+}

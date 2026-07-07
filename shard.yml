@@ -1,0 +1,23 @@
+name: knowledge_packs
+version: 0.1.0
+
+authors:
+  - AgentC Consulting <st@agentc.consulting>
+
+description: |
+  Knowledge packs: versioned, portable, eval-guarded fine-tuning artifacts
+  for small local models. `packsmith` builds them, verifies them, and proves
+  (or disproves) that training actually injected the knowledge.
+
+crystal: ">= 1.11.2"
+
+license: MIT
+
+targets:
+  packsmith:
+    main: src/packsmith.cr
+
+dependencies:
+  llamero:
+    github: crimson-knight/llamero
+    branch: v2-cli-backend
