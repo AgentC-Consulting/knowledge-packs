@@ -187,6 +187,12 @@ facts rather than "the framework" (a 50-item synthetic control bounds that claim
 prove it). Questions were synthetic and not hand-reviewed: lab notes, not a headline. Full
 caveats in [`live-run/RESULTS.md`](live-run/RESULTS.md).
 
+That run's artifacts are also on Hugging Face: the training data and both eval sets as
+[`crimson-knight/amber-framework-knowledge-pack`](https://huggingface.co/datasets/crimson-knight/amber-framework-knowledge-pack),
+and the exact adapter the numbers were measured on — sha256-matched to `RESULTS.md` — as
+[`crimson-knight/SmolLM-135M-Instruct-4bit-amber-lora`](https://huggingface.co/crimson-knight/SmolLM-135M-Instruct-4bit-amber-lora),
+with the before/after per-item reports included verbatim.
+
 ## The honest fine print
 
 Small models stay small. Published verbatim, because it's true:
@@ -259,6 +265,14 @@ The toolchain is written in [Crystal](https://crystal-lang.org) on top of
 [Llamero](https://github.com/crimson-knight/llamero): native MLX sessions and API clients with
 one structured-output interface, typed schema classes, and a deterministic `MockBridge` that
 lets the entire spec suite and CI run green with no model on disk.
+
+See also, from the same team: getting typed, schema-checked JSON out of an LLM in Crystal is
+its own topic — covered hands-on in
+[crystal-llm-structured-json](https://github.com/AgentC-Consulting/crystal-llm-structured-json).
+And if the Amber framework itself (the demo pack's subject) is new to you:
+[amber-crystal-todo-tutorial](https://github.com/AgentC-Consulting/amber-crystal-todo-tutorial)
+is a full walkthrough, with quick copy-paste answers in
+[crystal-amber-recipes](https://github.com/AgentC-Consulting/crystal-amber-recipes).
 
 ## Repository layout
 
