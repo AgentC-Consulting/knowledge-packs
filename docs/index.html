@@ -77,6 +77,9 @@ p, li, footer { overflow-wrap: break-word; }
 .stat .l { font-size: 0.8rem; color: var(--muted); }
 footer { margin-top: 4rem; padding-top: 1.25rem; border-top: 1px solid var(--border);
   font-size: 0.9rem; color: var(--muted); }
+table { border-collapse: collapse; width: 100%; margin: 1.25rem 0; font-size: 0.9rem; }
+th, td { border: 1px solid var(--border); padding: 0.5rem 0.65rem; text-align: left; }
+th { background: var(--card); }
 </style>
 </head>
 <body>
@@ -139,6 +142,29 @@ runs its whole spec suite against <a href="https://github.com/crimson-knight/lla
 deterministic MockBridge — no models, no keys, green in CI. Generated records parse into real
 Crystal classes and enums — typed validation at parse time, not a best-effort post-hoc filter.
 <a href="./guide.html#crystal">Why that matters.</a></p>
+
+<h2>Does grammar-constrained decoding compose with a knowledge-pack adapter?</h2>
+<p>One measured data point (July 2026, llamero branch
+<a href="https://github.com/crimson-knight/llamero/tree/gbnf-structured-generation"><code>gbnf-structured-generation</code></a>,
+SmolLM-135M, N=25/cell, matched prompts, calibrated field-subset oracle — methodology, deviations,
+and the raw text of every attempt: <a href="https://github.com/crimson-knight/llamero/blob/gbnf-structured-generation/benchmarks/gbnf/BENCH_RESULTS.md">benchmarks/gbnf/BENCH_RESULTS.md</a>). The adapter is a rank-8
+llamero-docs knowledge pack that was <strong>not</strong> trained on these extraction tasks:</p>
+<table>
+<thead><tr><th>Task</th><th>Adapter alone</th><th>Grammar alone (base model)</th><th>Adapter + grammar</th></tr></thead>
+<tbody>
+<tr><td>flat extraction</td><td>451 ms, 25/25</td><td>460 ms, 25/25</td><td>451 ms, 25/25</td></tr>
+<tr><td>nested extraction</td><td>0/25 (<code>email</code> key absent from every parseable emission)</td><td>527 ms, 25/25</td><td>522 ms, 25/25</td></tr>
+<tr><td>deep, 6 optionals</td><td>5/25</td><td>842 ms, 25/25</td><td>975 ms, 25/25</td></tr>
+</tbody>
+</table>
+<p>The two mechanisms fixed different failures in this run: the adapter had taught the model to
+stop (its unconstrained flat speed already matches grammar's), but couldn't make records
+structurally complete; the grammar guarantees the required keys exist but doesn't teach brevity.
+Stacked, grammar kept its 25/25 oracle pass rate on the tuned model — though not for free
+everywhere (on the deepest task, adapter+grammar ran ~16% slower than grammar-on-base, 975 vs
+842 ms). One adapter, one model family, one machine: a composition data point, not a law. This
+measurement is llamero's, not packsmith's — the toolchain itself still makes no
+grammar-constrained-decoding claims.</p>
 
 <footer>
 <p>MIT licensed. Source, packs, schemas and the live-run evidence:

@@ -274,6 +274,18 @@ And if the Amber framework itself (the demo pack's subject) is new to you:
 is a full walkthrough, with quick copy-paste answers in
 [crystal-amber-recipes](https://github.com/AgentC-Consulting/crystal-amber-recipes).
 
+### Does grammar-constrained decoding compose with a knowledge-pack adapter?
+
+One measured data point (July 2026, llamero branch `gbnf-structured-generation`, SmolLM-135M, N=25/cell, matched prompts, calibrated field-subset oracle — methodology, deviations, and the raw text of every attempt: [benchmarks/gbnf/BENCH_RESULTS.md](https://github.com/crimson-knight/llamero/blob/gbnf-structured-generation/benchmarks/gbnf/BENCH_RESULTS.md)). The adapter is a rank-8 llamero-docs knowledge pack that was **not** trained on these extraction tasks:
+
+| Task | Adapter alone | Grammar alone (base model) | Adapter + grammar |
+|---|---|---|---|
+| flat extraction | 451 ms, 25/25 | 460 ms, 25/25 | 451 ms, 25/25 |
+| nested extraction | 0/25 (`email` key absent from every parseable emission) | 527 ms, 25/25 | 522 ms, 25/25 |
+| deep, 6 optionals | 5/25 | 842 ms, 25/25 | 975 ms, 25/25 |
+
+The two mechanisms fixed different failures in this run: the adapter had taught the model to stop (its unconstrained flat speed already matches grammar's), but couldn't make records structurally complete; the grammar guarantees the required keys exist but doesn't teach brevity. Stacked, grammar kept its 25/25 oracle pass rate on the tuned model — though not for free everywhere (on the deepest task, adapter+grammar ran ~16% slower than grammar-on-base, 975 vs 842 ms). One adapter, one model family, one machine: a composition data point, not a law. Note this measurement is llamero's, not packsmith's — this toolchain still makes no grammar-constrained-decoding claims of its own.
+
 ## Repository layout
 
 ```text
