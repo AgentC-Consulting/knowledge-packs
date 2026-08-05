@@ -20,4 +20,4 @@ targets:
 dependencies:
   llamero:
     github: crimson-knight/llamero
-    branch: v2-cli-backend
+    commit: 8100b4ca2de4abf75137eac2fa2d5a6fe70867f1  # was branch: v2-cli-backend
